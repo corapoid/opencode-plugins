@@ -1,6 +1,6 @@
 # opencode-plugins
 
-Seven plugins for [OpenCode](https://github.com/anomalyco/opencode) Desktop. The interface is in English and Polish, depending on the app's language.
+Seven plugins for [OpenCode](https://github.com/anomalyco/opencode) Desktop. The interface is in English and Polish, depending on the app's language. They work with the tabs in the sidebar and at the top.
 
 ![A project with its chat, sessions and artifacts](docs/projects.png)
 
@@ -10,7 +10,7 @@ Seven plugins for [OpenCode](https://github.com/anomalyco/opencode) Desktop. The
 |---|---|
 | [opencode-projects](opencode-projects) | A list of projects in the sidebar. A project opens as its chat beside its sessions and what they made, and can have several repositories and its own instructions. Also adds one terminal for the whole window. |
 | [opencode-orchestrator](opencode-orchestrator) | **Experimental.** Splits a goal into tasks, runs agents in separate git worktrees and follows their PRs until they are merged. |
-| [opencode-plugins](opencode-plugins) | A page with all plugins, connectors and skills. Adds new ones from a link, npm, an archive or a folder. |
+| [opencode-plugins](opencode-plugins) | A page with all plugins, connectors and skills. Adds new ones from a link, npm, an archive or a folder, and finds new versions of those from a repository. |
 | [opencode-aws](opencode-aws) | Shows which AWS accounts have an active session and for how long, and logs in to them. |
 | [opencode-github-account](opencode-github-account) | Shows the active GitHub account and switches between the accounts of GitHub CLI. |
 | [opencode-agent-updates](opencode-agent-updates) | Shows the versions of the coding agents on the computer and updates them. |

@@ -6,6 +6,7 @@ import { aboutPlugin, inspect, type Found, titleOf } from "./inspect.ts"
 import { Refusal } from "./refusal.ts"
 import { describe, parseSource, type Source } from "./source.ts"
 import { fetchInto, run } from "./stage.ts"
+import * as updates from "./updates.ts"
 
 const { DATA, FOLDER } = config
 const STAGING = path.join(DATA, "plugins-staging")
@@ -21,6 +22,7 @@ export interface Waiting {
   readonly folder: string
   readonly found: Found
   readonly at: number
+  readonly commit?: string
 }
 
 /** Remembers what the configuration can't tell. */
@@ -75,7 +77,12 @@ export async function list(memory: Memory, place: Place) {
   const files = await configured(place)
   const abouts = (await memory.get("abouts")) ?? {}
   const ids: Record<string, string> = (await memory.get("ids")) ?? {}
-  const local = (await folders()).map((item) => ({ target: item.path, type: "local", ...item.about }))
+  const { latest = {} } = (await memory.get("checked")) ?? {}
+  const local = await Promise.all((await folders()).map(async (item) => {
+    const origin = await updates.originOf(item.path, memory)
+    // OpenCode tells of new versions of packages only.
+    return { target: item.path, type: "local", ...item.about, from: origin ? describe(origin.source) : "", latest: updates.newerOf(item.about.version, origin, latest[item.path]) }
+  }))
   const targets = new Set(files.flatMap((item) => item.entries.map((entry) => config.leadsTo(entry.spec, entry.file))))
   const packages = [...targets].map((spec) => {
     const isPath = path.isAbsolute(spec)
@@ -120,18 +127,20 @@ async function sweep(waiting: Map<string, Waiting>) {
 }
 
 /** Gets what a link or a path leads to and tells what it is. Nothing of it runs, and nothing is installed. */
-export async function look(text: string, waiting: Map<string, Waiting>) {
-  const source = parseSource(text)
+export const look = (text: string, waiting: Map<string, Waiting>) => stage(parseSource(text), waiting)
+
+async function stage(source: Source, waiting: Map<string, Waiting>) {
   await sweep(waiting)
   const token = crypto.randomUUID()
   const folder = path.join(STAGING, token)
   try {
-    const top = await fetchInto(source, path.join(folder, "files"))
+    let commit = ""
+    const top = await fetchInto(source, path.join(folder, "files"), (value) => (commit = value))
     const found = inspect(top)
-    waiting.set(token, { source, folder: path.join(top, found.at), found, at: Date.now() })
+    waiting.set(token, { source, folder: path.join(top, found.at), found, at: Date.now(), commit })
     const present = found.kind === "plugin" ? (await folders()).find((item) => item.about.name === found.name) : undefined
     return {
-      ...found, token, from: describe(source), replaces: present ? present.about.version || "?" : "", updates: isPackage(source, found),
+      ...found, token, from: describe(source), replaces: present ? present.about.version || "?" : "", updates: found.kind === "plugin" && (source.type === "git" || isPackage(source, found)),
       skills: await Promise.all(found.skills.map(async (item) => ({ ...item, taken: existsSync(path.join(SKILLS, item.id)) }))),
     }
   } catch (error) {
@@ -148,7 +157,7 @@ export async function cancel(token: string, waiting: Map<string, Waiting>) {
   await rm(path.join(STAGING, token), { recursive: true, force: true })
 }
 
-export async function install(token: string, skills: readonly string[], waiting: Map<string, Waiting>, memory: Memory) {
+export async function install(token: string, skills: readonly string[], waiting: Map<string, Waiting>, memory: Memory, place = "") {
   const item = waiting.get(token)
   if (!item || !existsSync(item.folder)) throw new Refusal("expired")
   const { source, found } = item
@@ -164,23 +173,41 @@ export async function install(token: string, skills: readonly string[], waiting:
     const abouts: Record<string, About> = (await memory.get("abouts")) ?? {}
     const same = config.pluginsIn(current).filter((spec) => abouts[spec]?.name === found.name)
     const present = (await folders()).filter((entry) => entry.about.name === found.name)
-    if (isPackage(source, found)) {
+    // One that is updated stays the way it was added.
+    if (!place && isPackage(source, found)) {
       const { spec } = source as { spec: string }
       await memory.set("abouts", { ...abouts, [spec]: aboutPlugin(item.folder) })
       for (const other of same.filter((entry) => entry !== spec)) await config.editConfig(config.withoutPlugin(other, found.name))
       for (const entry of present) await retire(entry.path)
       await config.editConfig(config.withPlugin(spec))
     } else {
-      const target = present[0]?.path ?? path.join(FOLDER, "plugins", found.name.replace(/^@[^/]+\//, "").replace(/[^\w.-]+/g, "-"))
+      const target = (place || present[0]?.path) ?? path.join(FOLDER, "plugins", found.name.replace(/^@[^/]+\//, "").replace(/[^\w.-]+/g, "-"))
       if (!present.length && existsSync(target)) throw new Refusal("taken", path.basename(target))
       if (found.dependencies.length > 0) await dependencies(item.folder)
       await retire(target)
       await mkdir(path.dirname(target), { recursive: true })
+      await updates.remember(target, source.type === "git" ? { source: { ...source, folder: [source.folder, found.at].filter(Boolean).join("/") }, ...(item.commit ? { commit: item.commit } : {}) } : undefined, memory)
       await move(item.folder, target)
       for (const other of same) await config.editConfig(config.withoutPlugin(other, found.name))
     }
   }
   await cancel(token, waiting)
+}
+
+/** Asks the repositories of the plugins in the folder for newer versions, which `list` then tells of. */
+export const check = async (force: boolean, memory: Memory) => updates.check((await folders()).map((item) => item.path), STAGING, force, memory)
+
+/** Puts what the plugin's repository has now in its place. */
+export async function update(target: string, waiting: Map<string, Waiting>, memory: Memory) {
+  const present = (await folders()).find((item) => item.path === target)
+  const origin = present && (await updates.originOf(target, memory))
+  if (!origin) throw new Refusal("unknown", path.basename(target))
+  const next = await stage(origin.source, waiting)
+  if (next.kind !== "plugin" || next.name !== present.about.name) {
+    await cancel(next.token, waiting)
+    throw new Refusal("missing", `${next.from}: ${present.about.name}`)
+  }
+  await install(next.token, [], waiting, memory, target)
 }
 
 /** Gets the packages a plugin needs. None of them may run anything while it is installed. */
@@ -230,6 +257,7 @@ export async function remove(kind: string, id: string, target: string, memory: M
     return void (await memory.set("abouts", rest))
   }
   if (!(await folders()).some((item) => item.path === target)) throw new Refusal("unknown", id)
+  await updates.remember(target, undefined, memory)
   await retire(target)
   await config.editConfig(config.switchPlugin(id, true))
 }

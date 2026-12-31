@@ -1,8 +1,8 @@
 #:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
 id = "opencode-plugins"
 name = "Plugins"
-version = "0.1.2"
+version = "0.2.0"
 contract = "1.22"
 entry = "init.js"
 description = "A page with all your plugins, connectors and skills, which also adds new ones"
-capabilities = ["server-rpc", "server-write"]
+capabilities = ["server-rpc", "server-write", "windows"]

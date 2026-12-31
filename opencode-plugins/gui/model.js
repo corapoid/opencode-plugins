@@ -36,7 +36,7 @@ function entriesOf(known, running, servers, skills, language) {
         const words = (item.locales || {})[language.split("-")[0]] || {};
         return {
             ...item, title: words.title || item.title, description: words.description || item.description, kind: "plugin", id: (live && live.id) || item.off || item.name, key: `plugin:${item.target}`, on: !item.off, version: versionOf(source.version) || item.version, features: live ? live.features : null,
-            status: item.off ? "off" : !live ? "absent" : state.status === "failed" ? "failed" : "on", error: state.error || "", outdated: Boolean(source.outdated), updating: Boolean(source.updating), removable: true,
+            status: item.off ? "off" : !live ? "absent" : state.status === "failed" ? "failed" : "on", error: state.error || "", outdated: Boolean(source.outdated || item.latest), updating: Boolean(source.updating), removable: true,
         };
     });
     // From a project's own configuration, or a program that starts OpenCode.

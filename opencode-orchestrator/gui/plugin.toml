@@ -1,8 +1,8 @@
 #:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
 id = "opencode-orchestrator"
 name = "Orchestrator"
-version = "0.2.5"
+version = "0.2.6"
 contract = "1.22"
 entry = "init.js"
 description = "Experimental. A board of your workers by step, the tasks on GitHub, and the agent and model of each step"
-capabilities = ["server-rpc"]
+capabilities = ["server-rpc", "windows"]

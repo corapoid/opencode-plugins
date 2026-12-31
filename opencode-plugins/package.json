@@ -1,9 +1,10 @@
 {
   "name": "opencode-plugins",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "A page with all plugins, connectors and skills of OpenCode Desktop. Adds new ones from a link to a repository, an npm package, an archive or a folder.",
   "type": "module",
   "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/corapoid/opencode-plugins.git", "directory": "opencode-plugins" },
   "displayName": "Plugins",
   "opencode": {
     "icon": "./gui/icons/puzzle.svg",

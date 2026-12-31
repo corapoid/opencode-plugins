@@ -135,19 +135,14 @@ module.exports = plugin.defineWindow((ctx) => {
                 account && !account.ok ? ui.badge({ text: t("account.expired.short"), variant: "warning" }) : null,
             ].filter(Boolean));
         },
-        titlebar: () => ctx.AddSlot({
-            id: "avatar",
-            at: "titlebar.end",
-            render: (view) =>
-                view.Memo("avatar", `${changed.Version()}:${pictures()}`, () => {
-                    const account = activeOf(state.accounts || []);
-                    if (!account) return null;
-                    return ui.row({}, [ui.row({
-                        key: "github-avatar", w: 28, h: 28, center: true, radius: 14, role: "button", hover: "surface-hover", press: "surface-press",
-                        label: t("button.label", { login: account.login }), help: account.login, onPress: view.Handler(() => toggle("github-avatar", "bottom", "end")),
-                    }, [avatar(account, 20)])]);
-                }),
-        }),
+        titlebar: (view) => {
+            const account = activeOf(state.accounts || []);
+            if (!account) return null;
+            return ui.row({}, [ui.row({
+                key: "github-avatar", w: 28, h: 28, center: true, radius: 14, role: "button", hover: "surface-hover", press: "surface-press",
+                label: t("button.label", { login: account.login }), help: account.login, onPress: view.Handler(() => toggle("github-avatar", "bottom", "end")),
+            }, [avatar(account, 20)])]);
+        },
     });
 
     ctx.AddCommand({

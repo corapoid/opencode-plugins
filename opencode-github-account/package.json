@@ -1,9 +1,10 @@
 {
   "name": "opencode-github-account",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "Shows the active GitHub account of opencode with its avatar, and switches between the accounts signed in to GitHub CLI.",
   "type": "module",
   "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/corapoid/opencode-plugins.git", "directory": "opencode-github-account" },
   "displayName": "GitHub account",
   "opencode": {
     "icon": "./gui/icons/github.svg",

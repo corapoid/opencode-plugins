@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 
@@ -28,15 +28,17 @@ export function write(folder: string, files: Record<string, string>) {
 }
 
 /** A real server with this plugin, and a git host of its own: `https://git.example.com/acme/<name>`. */
-export async function makeWorld() {
+export async function makeWorld({ inFolder = false } = {}) {
   const base = realpathSync(mkdtempSync(path.join(tmpdir(), "plugins-")))
   const at = (...parts: string[]) => path.join(base, ...parts)
   const environment: Record<string, string | undefined> = { ...process.env, HOME: base, GIT_CONFIG_GLOBAL: at(".gitconfig") }
   write(base, {
     ".gitconfig": `[user]\n name = T\n email = t@example.com\n[init]\n defaultBranch = main\n[protocol "file"]\n allow = always\n[url "file://${at("host")}/"]\n insteadOf = https://git.example.com/acme/\n`,
-    ".config/opencode/opencode.jsonc": CONFIG.replace("PLUGIN", path.resolve(import.meta.dir, "..")),
+    ".config/opencode/opencode.jsonc": inFolder ? "{}\n" : CONFIG.replace("PLUGIN", path.resolve(import.meta.dir, "..")),
     "work/README.md": "x\n",
   })
+  // As people have it who added it from its repository.
+  if (inFolder) for (const part of ["package.json", "src", "gui"]) cpSync(path.resolve(import.meta.dir, "..", part), at(".config/opencode/plugins/opencode-plugins", part), { recursive: true })
   const repo = (name: string, files: Record<string, string>) => {
     const folder = write(at("host", `${name}.git`), files)
     const git = (...args: string[]) => execFileSync("git", args, { cwd: folder, env: environment, stdio: "pipe" })

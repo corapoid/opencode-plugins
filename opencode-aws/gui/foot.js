@@ -1,3 +1,5 @@
+const shells = require("./shell.js");
+
 /** Where plugins with something at the foot of the sidebar say so, whichever of them the user has. */
 const LINE = "sidebar.foot.line";
 const HEIGHT = 32;
@@ -19,16 +21,19 @@ function placeIn(items, id) {
     return { isFirst: at < 1, isEnd, before: isEnd || at < 0 ? 0 : taken(line.slice(0, at)), after: isEnd ? taken(line.slice(at + 1)) : 0 };
 }
 
+/** The sidebar's own padding: at its start, and what is left of its width without it and the one at its end. */
+const START = 11;
+const PADDING = 14;
+const BOTTOM = 10;
+
 /**
  * A plugin's own item at the foot of the sidebar, in one line with those of other plugins that do the same. None of them
  * needs another. Where there is no sidebar, the item is in the titlebar.
- * @param {{ ctx: any, ui: any, task: any, changed: any, id: string, order: number, grows?: boolean, width: () => number, version: () => string, draw: (view: any) => any, titlebar: () => any }} item
- * `width` is 0 while there is nothing to show, and `titlebar` adds the item there.
+ * @param {{ ctx: any, ui: any, task: any, changed: any, id: string, order: number, grows?: boolean, width: () => number, version: () => string, draw: (view: any) => any, titlebar?: (view: any) => any }} item
+ * `width` is 0 while there is nothing to show, and `titlebar` draws the item there if it looks different.
  */
 function foot({ ctx, ui, task, changed, id, order, grows = false, width, version, draw, titlebar }) {
-    const App = ctx.GetService("App");
     const Contracts = ctx.GetService("Contracts");
-    let seen = false;
     /** @type {any} */
     let above = null;
     /** @type {any} */
@@ -36,6 +41,22 @@ function foot({ ctx, ui, task, changed, id, order, grows = false, width, version
     let told = 0;
     /** @type {any} */
     let layout = null;
+    const shell = shells({ ctx, ui, task, changed, onTop: (isTop) => {
+        if (above) above.Withdraw();
+        // Only then: its mere presence makes the app give the titlebar a row of its own.
+        above = isTop ? ctx.AddSlot({
+            id: "titlebar",
+            at: "titlebar.end",
+            // The account is the last one there.
+            order: grows ? 100 : order,
+            render: (/** @type {any} */ view) => view.Memo("titlebar", [changed.Version(), version()].join(), () => {
+                const own = width();
+                if (!own) return null;
+                return titlebar ? titlebar(view) : ui.row({ w: own, h: 28, align: "center" }, [draw(view)]);
+            }),
+        }) : null;
+        tell();
+    } });
 
     function tell() {
         const now = above ? 0 : width();
@@ -53,45 +74,45 @@ function foot({ ctx, ui, task, changed, id, order, grows = false, width, version
     changed.Connect(tell);
     Contracts.RegistryChanged(LINE).Connect(() => task.defer(tell));
 
+    /** How wide the sidebar is that another plugin draws down to the window's end, beside a terminal. The app's own ends above it. */
+    const lower = () => (Contracts.List("window.layout").find((/** @type {any} */ item) => item.sidebar) || {}).sidebar || 0;
+
+    /** @param {any} view @param {boolean} stacked */
+    function item(view, stacked) {
+        const { isFirst, isEnd, before, after } = placeIn(Contracts.List(LINE), id);
+        const own = width();
+        if (!own) return null;
+        // The app gives a slot's outermost element a key of its own, so what a menu opens beside is inside.
+        return ui.row({ w: "full", h: HEIGHT, mt: isFirst || !stacked ? 0 : -HEIGHT - SPACE, pl: before, pr: after, align: "center", justify: isEnd ? "end" : "start" }, [
+            grows ? ui.row({ grow: 1, minW: 0 }, [draw(view)]) : ui.row({ w: own, h: HEIGHT }, [draw(view)]),
+        ]);
+    }
+    /** @param {any} view */
+    const versions = (view) => [changed.Version(), version(), JSON.stringify(placeIn(Contracts.List(LINE), id))].join();
+
     ctx.AddSlot({
         id: "foot",
         at: "sidebar.footer",
         order,
         render: (/** @type {any} */ view) => {
-            seen = true;
-            if (above) task.defer(leave);
-            const { isFirst, isEnd, before, after } = placeIn(Contracts.List(LINE), id);
-            return view.Memo("foot", [changed.Version(), version(), isFirst, isEnd, before, after].join(), () => {
-                const own = width();
-                if (!own) return null;
-                // The app gives a slot's outermost element a key of its own, so what a menu opens beside is inside.
-                return ui.row({ w: "full", h: HEIGHT, mt: isFirst ? 0 : -HEIGHT - SPACE, pl: before, pr: after, align: "center", justify: isEnd ? "end" : "start" }, [
-                    grows ? ui.row({ grow: 1, minW: 0 }, [draw(view)]) : ui.row({ w: own, h: HEIGHT }, [draw(view)]),
-                ]);
-            });
+            shell.seen();
+            const isLower = lower() > 0;
+            return view.Memo("foot", `${versions(view)}:${isLower}`, () => (isLower ? null : item(view, true)));
+        },
+    });
+    ctx.AddSlot({
+        id: "foot-low",
+        at: "window.overlay",
+        order: 1000 + order,
+        render: (/** @type {any} */ view) => {
+            const wide = lower();
+            changed.Version();
+            if (!wide || shell.isTop()) return null;
+            return view.Memo("foot-low", `${versions(view)}:${wide}`, () => ui.box({ pin: { left: START, bottom: BOTTOM }, w: wide - PADDING, h: HEIGHT }, [item(view, false)].filter(Boolean)));
         },
     });
 
-    function leave() {
-        if (above) above.Withdraw();
-        above = null;
-        tell();
-    }
-
-    /** The app doesn't say where its tabs are, but it draws the sidebar's slot only while the sidebar shows. */
-    async function look() {
-        // Settings hide the sidebar in either layout.
-        if (App.Route().kind === "settings") return;
-        seen = false;
-        changed.Fire();
-        await task.wait(0.5);
-        if (seen || above || App.Route().kind === "settings") return;
-        // Only then: its mere presence makes the app give the titlebar a row of its own.
-        above = titlebar();
-        tell();
-    }
-    App.RouteChanged.Connect(() => task.spawn(look));
-    task.spawn(look);
+    return shell;
 }
 
 /** An icon with a number. The width is fixed, so that the others know it. @param {{ size: number, count: number }} item */

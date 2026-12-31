@@ -5,9 +5,10 @@ Brings order to the projects in the sidebar of OpenCode Desktop. Clicking a proj
 ## Usage
 
 - **New session** at the very top of the menu (also `⌘T`) always starts a chat without a project and without the panel on the right. You can pick a project under the message box.
-- **Terminal** stands in the menu in place of **Home**. It is one terminal for the whole window, at the bottom, the same in every project and on every screen. See below.
+- **Terminal** stands in the menu in place of **Home**. It is one terminal for the whole window, below the page and beside the sidebar, the same in every project and on every screen. See below.
 - **The right panel** stays the way you leave it. Once you close it, other projects and sessions open without it, also after the app restarts. The button in the top right corner brings it back.
-- **Home** opens from the palette (`⌘⇧P`). The app doesn't let plugins remove its own items, so the row is covered.
+- **Tabs at the top** work too. The folder icon in the titlebar, in place of **Home**, opens the list of projects, and the terminal's icon is at the other end.
+- **Home** opens from the palette (`⌘⇧P`). The app doesn't let plugins remove its own items, so its row or icon is covered.
 - **Projects** replace the app's session list. The most recently active ones come first. Section headers collapse.
 - **Click a project**: its last session opens on the left, the **Project** panel on the right.
 - **Hover over a project**: `+` starts a new session in it, and `⋯` opens a menu: open in an editor, pin, rename, settings, hide.
@@ -15,6 +16,7 @@ Brings order to the projects in the sidebar of OpenCode Desktop. Clicking a proj
 - **No project** collects the chats without a project. It appears after the first one.
 - A spinner beside a project means an agent is working, a yellow dot that it waits for you, and a red one that the session ended with an error.
 - Two projects with the same name also show the name of the folder they are in.
+- **Sessions**, **Session artifacts** and each group of artifacts in the panel collapse when you click their header. The plugin remembers it, and the other list gets the room.
 - **Project: sessions and artifacts** in the palette (`⌘⇧P`) opens the panel too.
 
 The `⋯` beside the **Projects** header brings back the app's session list and shows hidden projects. Hiding deletes nothing.
@@ -67,7 +69,7 @@ With every request the agent sees the list of repositories with their folders an
 - HTML opens as code, as the app doesn't let plugins open the page preview. The eye icon in the file tab turns the preview on.
 - Files created only by a terminal command are listed in projects with git. In a plain folder you see those the agent wrote with its own tools.
 - Projects without a single session are listed only if they have git.
-- With tabs at the top there is no sidebar, so there is no project list either. Open the panel from the palette.
+- The app doesn't tell plugins whether the sidebar is hidden. The plugin follows its button and shortcut. If you hide it with a command from the palette, an open terminal keeps its old width until you use the button.
 
 ## Installation
 

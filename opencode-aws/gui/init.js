@@ -244,10 +244,10 @@ module.exports = plugin.defineWindow((ctx) => {
 
     function toggle() {
         if (!Popover.IsOpen("accounts")) task.spawn(() => load());
-        Popover.Toggle({ id: "accounts", anchorKey: "aws-accounts", side: "top", align: "start", gap: 6 });
+        Popover.Toggle({ id: "accounts", anchorKey: "aws-accounts", ...(shell.isTop() ? { side: "bottom", align: "end" } : { side: "top", align: "start" }), gap: 6 });
     }
 
-    foot({
+    const shell = foot({
         ctx, ui, task, changed, id: RPC, order: 30,
         width: () => {
             const item = button();
@@ -265,15 +265,6 @@ module.exports = plugin.defineWindow((ctx) => {
                 item.count && !item.busy ? ui.text(String(item.count), { size: 12, weight: "medium", color }) : null,
             ].filter(Boolean));
         },
-        titlebar: () => ctx.AddTitlebarItem({
-            id: "accounts",
-            alwaysInTitlebar: true,
-            show: () => {
-                changed.Version();
-                return button();
-            },
-            run: () => Layout.OpenSettings(PAGE),
-        }),
     });
 
     ctx.AddCommand({ id: "open", title: t("page.title"), description: t("page.description"), run: () => Layout.OpenSettings(PAGE) });

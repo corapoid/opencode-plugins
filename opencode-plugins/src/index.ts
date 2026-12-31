@@ -1,5 +1,5 @@
 import { Plugin } from "@opencode/plugin"
-import { cancel, install, list, look, type Memory, OWN, remove, toggle, type Waiting } from "./manage.ts"
+import { cancel, check, install, list, look, type Memory, OWN, remove, toggle, update, type Waiting } from "./manage.ts"
 import { Refusal } from "./refusal.ts"
 import { PluginsRpc } from "./rpc.ts"
 
@@ -32,6 +32,9 @@ export default Plugin.define({
       list: handle(() => list(memory, place)),
       look: handle((input) => look(input.source, waiting)),
       install: handle((input) => alone(() => install(input.token, input.skills, waiting, memory))),
+      // Not in turn with changes: it may wait for the network, and changes nothing.
+      check: handle((input) => check(input.force, memory)),
+      update: handle((input) => alone(() => update(input.target, waiting, memory))),
       cancel: handle((input) => cancel(input.token, waiting)),
       remove: handle((input) => alone(() => remove(input.kind, input.id, input.target, memory, place))),
       toggle: handle((input) => alone(() => toggle(input.kind, input.id, input.target, input.on, memory, place))),

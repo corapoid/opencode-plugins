@@ -188,15 +188,6 @@ module.exports = plugin.defineWindow((ctx) => {
                 item.count && !item.busy ? ui.text(String(item.count), { size: 12, weight: "medium", color }) : null,
             ].filter(Boolean));
         },
-        titlebar: () => ctx.AddTitlebarItem({
-            id: "updates",
-            alwaysInTitlebar: true,
-            show: () => {
-                changed.Version();
-                return button();
-            },
-            run: open,
-        }),
     });
 
     ctx.AddCommand({

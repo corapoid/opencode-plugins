@@ -15,6 +15,8 @@ const HOME = 31;
 const LOOSE = 6;
 /** A screen shown this long after it was asked for here is the one asked for, in milliseconds. */
 const ASKED = 2000;
+/** How far the sidebar's rows are from the window's edge. */
+const START = 11;
 const CLEAR = ui.hex("#00000000");
 /** The ruler starts this far into the list, so that it has fewer lines. */
 const SKIP = 100;
@@ -35,6 +37,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const App = ctx.GetService("App");
     const Composer = ctx.GetService("Composer");
     const Dialog = ctx.GetService("Dialog");
+    const Popover = ctx.GetService("Popover");
     const I18n = ctx.GetService("I18n");
     const data = require("./data.js")(Server);
     const changed = ctx.CreateSignal();
@@ -51,7 +54,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const looks = Store.Value("looks", /** @type {Record<string, { icon?: string, color?: string }>} */ ({}));
     /** By a project's key: names of projects the server keeps none for. */
     const names = Store.Value("names", /** @type {Record<string, string>} */ ({}));
-    /** The sections of the list that are closed. */
+    /** The sections of the list and of the panel that are closed. */
     const closed = Store.Value("closed", /** @type {string[]} */ ([]));
     /** The side panel shows, as the user left it last, wherever that was. The app keeps it for each session. */
     const aside = Store.Value("aside", true);
@@ -221,7 +224,23 @@ module.exports = plugin.defineWindow((ctx) => {
         soon();
     });
 
-    const sidebar = () => state.row + SIDEBAR.side;
+    /** In the titlebar, where tabs are on top and there is no sidebar. @type {any} */
+    let bar = null;
+    const shell = require("./shell.js")({ ctx, ui, task, changed, onTop: (isTop) => {
+        if (bar) bar.Withdraw();
+        bar = isTop ? ctx.AddSlot({
+            id: "titlebar", at: "titlebar.end", order: 1,
+            render: (view) => view.Memo("titlebar", String(changed.Version()), () => {
+                const shown = terminal.isOpen();
+                return ui.row({}, [ui.box({ key: "terminal-button", w: 32, h: 28, radius: 6, center: true, role: "button", label: terminal.label(), help: terminal.label(), fill: shown ? "surface-press" : undefined, hover: "surface-hover", press: "surface-press", onPress: view.Handler(terminal.toggle) }, [
+                    ui.icon("terminal", { size: 16, color: shown ? "text-strong" : "icon-weak" }),
+                ])]);
+            }),
+        }) : null;
+    } });
+
+    const wide = () => state.row + SIDEBAR.side;
+    const sidebar = () => (shell.isDocked() ? wide() : 0);
     const half = () => Math.round((state.width - sidebar()) / 2);
 
     /** @param {string} id @param {boolean} [evenly] */
@@ -499,7 +518,7 @@ module.exports = plugin.defineWindow((ctx) => {
         const place = session ? session.directory : route.kind === "draft" ? route.directory : "";
         return place && !isScratch(place) ? place : "";
     }
-    const terminal = require("./terminal.js")({ ctx, ui, t, changed, folder, ask: settings.call });
+    const terminal = require("./terminal.js")({ ctx, ui, t, changed, folder, ask: settings.call, shell, side: sidebar });
 
     /** The repositories the project has besides its own. @param {any} view @param {any} project */
     function repositories(view, project) {
@@ -538,7 +557,10 @@ module.exports = plugin.defineWindow((ctx) => {
     /** @param {any} view @param {any} project @param {boolean} selected @param {string | undefined} status */
     const projectRow = (view, project, selected, status) =>
         listRow(view, {
-            key: project.key, icon: avatar(project, 18), name: project.name, hint: project.hint, help: project.directory, selected, status, faded: project.hidden, open: () => openProject(project),
+            key: project.key, icon: avatar(project, 18), name: project.name, hint: project.hint, help: project.directory, selected, status, faded: project.hidden, open: () => {
+                Popover.Close();
+                openProject(project);
+            },
             buttons: [
                 small(view, `more-${project.key}`, "outline-dots", t("action.more"), () => task.spawn(() => projectMenu(project)), { menuTrigger: true }),
                 small(view, `new-${project.key}`, "plus", t("action.new"), () => startIn(project)),
@@ -553,6 +575,7 @@ module.exports = plugin.defineWindow((ctx) => {
         return listRow(view, {
             key: session.id, icon: ui.icon("opencode-projects:message", { size: 18, color: "icon-weak" }), name, help: name, selected, status,
             open: () => {
+                Popover.Close();
                 state.beside = false;
                 Tabs.Open({ sessionId: session.id });
             },
@@ -578,9 +601,16 @@ module.exports = plugin.defineWindow((ctx) => {
 
     /** What other plugins of this set say they take in a part of the sidebar. @param {string} at */
     const taken = (at) => Contracts.List("sidebar.layout").filter((item) => item.at === at).reduce((sum, item) => sum + item.height + SIDEBAR.gap, 0);
+    /** The app ends its sidebar above the terminal. What belongs below is then drawn over the window, by those it is of. */
+    const isLow = () => terminal.isOpen() && shell.isDocked();
+    const feet = () => (isLow() ? 0 : taken("sidebar.footer"));
     /** How high the sidebar's foot is. Without anything else there, it has room for the gauge alone. */
-    const foot = () => (taken("sidebar.footer") || SIDEBAR.gauge + SIDEBAR.gap) - SIDEBAR.gap;
+    const foot = () => (feet() || SIDEBAR.gauge + SIDEBAR.gap) - SIDEBAR.gap;
     const room = () => height - terminal.height() - SIDEBAR.above - taken("sidebar.section") - SIDEBAR.below - SIDEBAR.foot - foot() - state.squeeze;
+    /** The same down to the window's end. */
+    const deep = () => room() + terminal.height() + foot() - (taken("sidebar.footer") || SIDEBAR.gauge + SIDEBAR.gap) + SIDEBAR.gap;
+    /** Something else is in the foot of the app's own sidebar, so the list stays above it. */
+    const isDeep = () => isLow() && fits() && !state.squeeze;
     const fits = () => !builtin.Get() && !Layout.Narrow() && room() > 100;
 
     // Something else may be in the sidebar, such as the app's button for its own update. It would push the foot
@@ -606,7 +636,7 @@ module.exports = plugin.defineWindow((ctx) => {
             changed.Version();
             if (!fits()) return null;
             const lines = foot();
-            const others = taken("sidebar.footer") > 0;
+            const others = feet() > 0;
             return ui.box({ w: "full", h: others ? 0 : lines, mb: others ? -SIDEBAR.gap : 0 }, [
                 ui.box({ key: `gauge-${lines}`, pin: { left: 0, right: 0, top: 0 }, h: lines, opacity: 0 }, [
                     ui.virtualList({
@@ -632,7 +662,7 @@ module.exports = plugin.defineWindow((ctx) => {
             if (w !== state.width || h !== height) {
                 state.width = w;
                 height = h;
-                terminal.fit(h);
+                terminal.fit(w, h);
                 task.defer(() => changed.Fire());
             }
             changed.Version();
@@ -640,11 +670,20 @@ module.exports = plugin.defineWindow((ctx) => {
             // Read here, so that this is drawn again when the user opens or closes the side region.
             Layout.PanelState(PANEL);
             if (route.kind === "session" && turned(route.sessionId || "")) task.defer(() => remember(region.open));
-            if (route.kind !== "draft" || aside.Get() || Layout.Narrow() || !current()) return null;
-            // Where the app has its button in a session.
-            return ui.box({ pin: { right: 20, top: 18 } }, [
-                ui.box({ key: "draft-aside", w: 28, h: 28, radius: 6, center: true, role: "button", label: t("command.open"), help: t("command.open"), hover: "surface-hover", press: "surface-press", onPress: view.Handler(() => remember(true)) }, [ui.icon("layout-right-partial", { size: 16, color: "icon-weak" })]),
-            ]);
+            const isTop = shell.isTop();
+            const project = current();
+            return ui.box({ w: "full", h: "full" }, [
+                state.row > SKIP ? shell.cover(view, wide(), t("action.sidebar")) : null,
+                isDeep() ? ui.box({ key: "low", pin: { left: START, top: SIDEBAR.above + taken("sidebar.section") + 3 }, w: state.row, h: deep() }, [
+                    view.Memo("low", listVersion(deep()), () => ui.col({ key: "projects-low", w: "full", h: deep(), gap: 10, scrollY: true, role: "list", label: t("list.title") }, listOf(view))),
+                ]) : null,
+                // The app's own Home, which lists the sessions that the projects have.
+                isTop && !Layout.Narrow() && route.kind !== "settings" ? ui.box({ key: "projects-button", pin: { left: shell.isFull() ? 8 : 84, top: 8 }, w: 36, h: 28, fill: "bg-weak" }, [
+                    ui.box({ w: 36, h: 28, radius: 6, center: true, role: "button", label: t("list.title"), help: t("list.title"), menuTrigger: true, hover: "surface-hover", press: "surface-press", fill: Popover.IsOpen("projects") ? "surface-press" : undefined, onPress: view.Handler(() => Popover.Toggle({ id: "projects", anchorKey: "projects-button", side: "bottom", align: "start", gap: 6 })) }, [ui.icon("opencode-projects:folder", { size: 16, color: "icon-weak" })]),
+                ]) : null,
+                // Where the app has its button in a session.
+                route.kind === "draft" && !aside.Get() && !Layout.Narrow() && project ? ui.box({ key: "draft-aside", pin: { right: 20, top: isTop ? 54 : 18 }, w: 28, h: 28, radius: 6, center: true, role: "button", label: t("command.open"), help: t("command.open"), hover: "surface-hover", press: "surface-press", onPress: view.Handler(() => remember(true)) }, [ui.icon("layout-right-partial", { size: 16, color: "icon-weak" })]) : null,
+            ].filter(Boolean));
         },
     });
 
@@ -666,51 +705,77 @@ module.exports = plugin.defineWindow((ctx) => {
             ]),
         ]);
 
+    Contracts.RegistryChanged("sidebar.page").Connect(() => task.defer(() => changed.Fire()));
+
+    /** What the list depends on. @param {number} space */
+    function listVersion(space) {
+        const route = App.Route();
+        return `${changed.Version()}:${route.kind}:${route.sessionId}:${route.directory}:${space}`;
+    }
+
+    /** The list of projects, and of sessions of none. @param {any} view */
+    function listOf(view) {
+        const route = App.Route();
+        // A plugin's page is over the project, and has an entry of its own.
+        const now = Contracts.List("sidebar.page").length ? undefined : current();
+        /** @type {Record<string, string>} */
+        const status = {};
+        for (const session of Sessions.List()) {
+            const rank = URGENT.indexOf(session.status || "");
+            if (rank < 0) continue;
+            const key = keyOf(session);
+            if (!status[key] || rank < URGENT.indexOf(status[key])) status[key] = session.status || "";
+        }
+        const list = all().filter((item) => state.showHidden || !item.hidden);
+        const free = state.raw ? loose(state.raw.sessions) : [];
+        const quiet = (/** @type {string} */ text) => ui.box({ px: 8, py: 6 }, [ui.text(text, { color: "text-faint", wrap: true })]);
+        const rows = (/** @type {any[]} */ items) => items.map((item) => projectRow(view, item, Boolean(now && now.key === item.key), status[item.key]));
+        const pins = list.filter((item) => item.pinned);
+        const others = list.filter((item) => !item.pinned);
+        const controls = [
+            small(view, "projects-more", "outline-dots", t("action.more"), () => task.spawn(listMenu), { menuTrigger: true }),
+            small(view, "projects-add", "plus", t("action.add"), () => {
+                state.adding = true;
+                Layout.OpenProject(route.server || "local");
+            }),
+        ];
+        return !state.raw
+            ? [section(view, "projects", [state.failed ? ui.col({ px: 8, py: 6, gap: 8, align: "start" }, [ui.text(t("list.failed"), { color: "text-faint", wrap: true }), ui.button({ text: t("action.retry"), size: "small", variant: "neutral", onPress: view.Handler(() => task.spawn(loadProjects)) })]) : ui.box({ px: 8, py: 6 }, [ui.loader({ size: 14 })])], controls)]
+            : [
+                  pins.length ? section(view, "pinned", rows(pins)) : null,
+                  section(view, "projects", others.length ? rows(others) : pins.length ? [] : [quiet(t("list.empty"))], controls),
+                  free.length ? section(view, "loose", [
+                      ...free.slice(0, state.allLoose ? free.length : LOOSE).map((item) => looseRow(view, item, route.sessionId === item.id)),
+                      free.length > LOOSE ? ui.box({ px: 4, py: 2 }, [ui.button({ text: t(state.allLoose ? "action.less" : "action.more.sessions"), size: "small", variant: "ghost", onPress: view.Handler(() => {
+                          state.allLoose = !state.allLoose;
+                          changed.Fire();
+                      }) })]) : null,
+                  ].filter(Boolean)) : null,
+              ].filter(Boolean);
+    }
+
+    ctx.AddPopover({
+        id: "projects",
+        title: t("list.title"),
+        width: 320,
+        render: (view) => view.Memo("projects", listVersion(state.width), () => ui.col({ w: 320, fill: "surface-1", border: "border-weak", borderWidth: 1, radius: 10, shadow: "floating" }, [
+            ui.col({ key: "projects-popover", w: "full", maxH: Math.max(240, Math.round(height * 0.7)), pad: 6, gap: 10, scrollY: true, role: "list", label: t("list.title") }, listOf(view)),
+        ])),
+    });
+
     ctx.AddSlot({
         id: "projects",
         at: "sidebar.section",
         order: 100,
         render: (view) => {
             const route = App.Route();
+            shell.seen();
+            const low = isDeep();
             const space = room();
             const place = -NEW - taken("sidebar.section");
-            return view.Memo("projects", `${changed.Version()}:${place}:${route.kind}:${route.sessionId}:${route.directory}:${space}`, () => {
+            return view.Memo("projects", `${listVersion(space)}:${place}:${low}`, () => {
                 const now = current();
-                /** @type {Record<string, string>} */
-                const status = {};
-                for (const session of Sessions.List()) {
-                    const rank = URGENT.indexOf(session.status || "");
-                    if (rank < 0) continue;
-                    const key = keyOf(session);
-                    if (!status[key] || rank < URGENT.indexOf(status[key])) status[key] = session.status || "";
-                }
-                const list = all().filter((item) => state.showHidden || !item.hidden);
-                const free = state.raw ? loose(state.raw.sessions) : [];
                 const alone = fits();
-                const quiet = (/** @type {string} */ text) => ui.box({ px: 8, py: 6 }, [ui.text(text, { color: "text-faint", wrap: true })]);
-                const rows = (/** @type {any[]} */ items) => items.map((item) => projectRow(view, item, Boolean(now && now.key === item.key), status[item.key]));
-                const pins = list.filter((item) => item.pinned);
-                const others = list.filter((item) => !item.pinned);
-                const controls = [
-                    small(view, "projects-more", "outline-dots", t("action.more"), () => task.spawn(listMenu), { menuTrigger: true }),
-                    small(view, "projects-add", "plus", t("action.add"), () => {
-                        state.adding = true;
-                        Layout.OpenProject(route.server || "local");
-                    }),
-                ];
-                const body = !state.raw
-                    ? [section(view, "projects", [state.failed ? ui.col({ px: 8, py: 6, gap: 8, align: "start" }, [ui.text(t("list.failed"), { color: "text-faint", wrap: true }), ui.button({ text: t("action.retry"), size: "small", variant: "neutral", onPress: view.Handler(() => task.spawn(loadProjects)) })]) : ui.box({ px: 8, py: 6 }, [ui.loader({ size: 14 })])], controls)]
-                    : [
-                          pins.length ? section(view, "pinned", rows(pins)) : null,
-                          section(view, "projects", others.length ? rows(others) : pins.length ? [] : [quiet(t("list.empty"))], controls),
-                          free.length ? section(view, "loose", [
-                              ...free.slice(0, state.allLoose ? free.length : LOOSE).map((item) => looseRow(view, item, route.sessionId === item.id)),
-                              free.length > LOOSE ? ui.box({ px: 4, py: 2 }, [ui.button({ text: t(state.allLoose ? "action.less" : "action.more.sessions"), size: "small", variant: "ghost", onPress: view.Handler(() => {
-                                  state.allLoose = !state.allLoose;
-                                  changed.Fire();
-                              }) })]) : null,
-                          ].filter(Boolean)) : null,
-                      ].filter(Boolean);
                 return ui.box({ w: "full", mt: 3 }, [
                     ruler(view),
                     terminal.row(view, place + HOME),
@@ -720,7 +785,7 @@ module.exports = plugin.defineWindow((ctx) => {
                         ? ui.box({ key: "new-free", pin: { left: 0, right: 0, top: place }, h: 28, raise: true, radius: 6, role: "button", label: t("action.new"), hover: "surface-hover", onPress: view.Handler(startFree) })
                         : null,
                     // As high as the room there is, the list leaves none to the app's own below it.
-                    ui.col({ key: "projects-list", w: "full", ...(alone ? { h: space } : { maxH: Math.max(160, Math.round(space / 2)) }), gap: 10, scrollY: true, role: "list", label: t("list.title") }, body),
+                    ui.col({ key: "projects-list", w: "full", ...(alone ? { h: space } : { maxH: Math.max(160, Math.round(space / 2)) }), gap: 10, scrollY: true, role: "list", label: t("list.title") }, low ? [] : listOf(view)),
                 ].filter(Boolean));
             });
         },
@@ -732,8 +797,19 @@ module.exports = plugin.defineWindow((ctx) => {
         return past ? I18n.RelativeTime(past[0], past[1]) : t("ago.now");
     }
 
-    /** @param {string} title @param {any[]} controls */
-    const heading = (title, controls = []) => ui.row({ w: "full", h: 32, pl: 8, pr: 4, gap: 4, align: "center" }, [ui.text(title, { weight: "medium", color: "text-strong", grow: 1, role: "heading" }), ...controls]);
+    /** @param {string} id */
+    const isClosed = (id) => closed.Get().includes(id);
+
+    /** A heading that opens and closes what is under it. @param {any} view @param {string} id @param {string} title @param {{ controls?: any[], count?: number, small?: boolean }} [more] */
+    const heading = (view, id, title, { controls = [], count = 0, small = false } = {}) => ui.row({ key: `heading-${id}`, w: "full", h: small ? 28 : 32, pr: 4, gap: 4, align: "center" }, [
+        ui.row({ key: `head-${id}`, h: 24, pl: 8, pr: 6, gap: 4, radius: 6, align: "center", hoverGroup: true, hover: "surface-hover", role: "button", label: title, onPress: view.Handler(() => toggle(closed, id)) }, [
+            small ? ui.text(title, { size: 12, color: "text-weak", role: "heading" }) : ui.text(title, { weight: "medium", color: "text-strong", role: "heading" }),
+            isClosed(id) && count ? ui.text(String(count), { size: 12, color: "text-faint" }) : null,
+            ui.icon(isClosed(id) ? "chevron-right" : "chevron-down", { size: 14, color: "text-faint", hoverGroupColor: "text-base" }),
+        ].filter(Boolean)),
+        ui.box({ grow: 1 }),
+        ...controls,
+    ]);
 
     /** @param {any} view @param {any} session @param {boolean} selected */
     const sessionRow = (view, session, selected) => {
@@ -770,7 +846,7 @@ module.exports = plugin.defineWindow((ctx) => {
         if (!session) return [quiet(t("artifacts.draft"))];
         if (!found) return [ui.box({ px: 8, py: 6 }, [ui.loader({ size: 14 })])];
         if (found.failed) return [quiet(t("artifacts.failed"))];
-        const group = (/** @type {string} */ key, /** @type {any[]} */ rows) => (rows.length ? [ui.box({ key: `group-${key}`, px: 8, pt: 8, pb: 2 }, [ui.text(t(`artifacts.${key}`), { size: 12, color: "text-weak" })]), ...rows] : []);
+        const group = (/** @type {string} */ key, /** @type {any[]} */ rows) => (rows.length ? [heading(view, `panel.${key}`, t(`artifacts.${key}`), { count: rows.length, small: true }), ...(isClosed(`panel.${key}`) ? [] : rows)] : []);
         const rows = [
             ...group("published", found.published.map((/** @type {any} */ item) => linkRow(view, item, session, "globe"))),
             ...group("documents", found.documents.map((/** @type {any} */ item) => fileRow(view, item, session))),
@@ -782,11 +858,12 @@ module.exports = plugin.defineWindow((ctx) => {
 
     /** The project beside its chat. @param {any} view @param {any} project @param {any} session @param {number} h @param {any[]} [controls] */
     function side(view, project, session, h, controls = []) {
-        if (!project && session && isLoose(session)) return ui.col({ w: "full", h: "full", px: 12, pt: 8, pb: 12 }, [heading(t("artifacts.title")), ui.col({ key: `artifacts-${session.id}`, w: "full", grow: 1, minH: 0, gap: 2, scrollY: true }, artifacts(view, session))]);
+        if (!project && session && isLoose(session)) return ui.col({ w: "full", h: "full", px: 12, pt: 8, pb: 12 }, [ui.row({ w: "full", h: 32, pl: 8, align: "center" }, [ui.text(t("artifacts.title"), { weight: "medium", color: "text-strong", role: "heading" })]), ui.col({ key: `artifacts-${session.id}`, w: "full", grow: 1, minH: 0, gap: 2, scrollY: true }, artifacts(view, session))]);
         if (!project) return ui.box({ pad: 16 }, [state.raw ? ui.text(t("sessions.empty"), { color: "text-weak" }) : ui.loader({ size: 14 })]);
         const loaded = state.sessions[project.key];
         const list = loaded ? loaded.list : [];
-        const some = session && state.artifacts[session.id] && !state.artifacts[session.id].failed;
+        const [noSessions, noArtifacts] = [isClosed("panel.sessions"), isClosed("panel.artifacts")];
+        const some = !noArtifacts && session && state.artifacts[session.id] && !state.artifacts[session.id].failed;
         return ui.col({ w: "full", h: "full", px: 12, pt: 8, pb: 12 }, [
             ui.row({ w: "full", h: 40, pl: 8, pr: 4, gap: 10, align: "center" }, [
                 avatar(project, 22),
@@ -797,15 +874,16 @@ module.exports = plugin.defineWindow((ctx) => {
                 ...controls,
             ]),
             repositories(view, project),
-            heading(t("sessions.title")),
-            ui.col({ key: `sessions-${project.key}`, w: "full", maxH: Math.max(96, Math.round((h - 130) * 0.5)), gap: 2, scrollY: true, role: "list", label: t("sessions.title") }, !loaded
+            heading(view, "panel.sessions", t("sessions.title"), { count: loaded && loaded.next ? 0 : list.length }),
+            // Each takes the room that the other leaves when it is closed.
+            noSessions ? null : ui.col({ key: `sessions-${project.key}`, w: "full", ...(noArtifacts ? { shrink: true, minH: 0 } : { maxH: Math.max(96, Math.round((h - 130) * 0.5)) }), gap: 2, scrollY: true, role: "list", label: t("sessions.title") }, !loaded
                 ? [ui.box({ px: 8, py: 6 }, [ui.loader({ size: 14 })])]
                 : list.length
                   ? [...list.toSorted((a, b) => worked(b) - worked(a)).map((item) => sessionRow(view, item, Boolean(session && session.id === item.id))), loaded.next ? ui.box({ px: 8, py: 4 }, [ui.button({ text: t("action.more.sessions"), size: "small", variant: "ghost", onPress: view.Handler(() => task.spawn(() => loadSessions(project, true))) })]) : null].filter(Boolean)
                   : [ui.box({ px: 8, py: 6 }, [ui.text(t(loaded.failed ? "list.failed" : "sessions.empty"), { color: "text-weak" })])]),
             ui.box({ w: "full", h: 1, my: 10, fill: "border-weak" }),
-            heading(t("artifacts.title"), some && (state.artifacts[session.id].files.length || state.artifacts[session.id].documents.length) ? [ui.button({ text: t("action.changes"), size: "small", variant: "ghost", onPress: view.Handler(() => void Commands.Run("review.open")) })] : []),
-            ui.col({ key: `artifacts-${session ? session.id : "draft"}`, w: "full", grow: 1, minH: 0, gap: 2, scrollY: true }, artifacts(view, session)),
+            heading(view, "panel.artifacts", t("artifacts.title"), { controls: some && (state.artifacts[session.id].files.length || state.artifacts[session.id].documents.length) ? [ui.button({ text: t("action.changes"), size: "small", variant: "ghost", onPress: view.Handler(() => void Commands.Run("review.open")) })] : [] }),
+            noArtifacts ? null : ui.col({ key: `artifacts-${session ? session.id : "draft"}`, w: "full", grow: 1, minH: 0, gap: 2, scrollY: true }, artifacts(view, session)),
         ].filter(Boolean));
     }
 
@@ -845,6 +923,9 @@ module.exports = plugin.defineWindow((ctx) => {
             ]);
         },
     });
+
+    // The app's own shortcut, which would move the sidebar without telling.
+    ctx.AddCommand({ id: "sidebar", title: t("action.sidebar"), bind: "mod+shift+b", follows: "sidebar", hidden: true, editable: true, enabled: () => (changed.Version(), !shell.isTop()), run: shell.toggle });
 
     // The app's own shortcut, for a session of no project as well.
     ctx.AddCommand({ id: "new", title: t("action.new"), follows: "tab.new", hidden: true, editable: true, enabled: () => (changed.Version(), Boolean(state.free)), run: startFree });

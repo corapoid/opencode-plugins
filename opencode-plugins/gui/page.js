@@ -1,19 +1,44 @@
+const shells = require("./shell.js");
+
 /**
- * A page beside the sidebar, where the app shows Automations. The app has no such place for plugins, so the page
- * is drawn over the one that is open, and leaves as soon as the user goes anywhere.
+ * A page where the app shows Automations. The app has no such place for plugins, so the page is drawn over the one
+ * that is open, and leaves as soon as the user goes anywhere.
  *
- * @param {any} deps `key` is the page's own, for the keyboard. `changed` fires when the page or the sidebar's width changes.
- * A `bare` page draws its title itself.
+ * @param {any} deps `key` is the page's own, for the keyboard. `changed` fires when the page or the sidebar changes.
+ * A `bare` page draws its title itself. `icon` and `order` are for its button in the titlebar, where tabs are on top.
  */
-module.exports = ({ ui, task, App, Commands, Composer, Contracts, Layout, changed, title, key, toggleLabel, bare = false }) => {
-    /** The app's own measures: the sidebar's padding beside its rows, and the space around the page. */
+module.exports = ({ ctx, ui, task, changed, title, key, toggleLabel, icon, order, openPage, badge = () => 0, bare = false }) => {
+    const App = ctx.GetService("App");
+    const Commands = ctx.GetService("Commands");
+    const Composer = ctx.GetService("Composer");
+    const Contracts = ctx.GetService("Contracts");
+    const Layout = ctx.GetService("Layout");
+    const Tabs = ctx.GetService("Tabs");
+
+    /** The app's own measures: the sidebar's padding beside its rows, the space around the page, and the titlebar with tabs. */
     const SIDE = 14;
     const EDGE = 8;
+    const TITLEBAR = 44;
     /** The ruler starts this far into the row, so that it has fewer lines. */
     const SKIP = 100;
 
-    /** `docked` is whether the sidebar is out. The app doesn't say, but a press on a row of it does. */
-    const state = { open: false, docked: true, row: 0, asking: 0 };
+    const state = { open: false, row: 0, asking: 0, leaving: false };
+
+    /** Its button in the titlebar. The mere presence of one gives the titlebar a row of its own beside a sidebar. @type {any} */
+    let button = null;
+    const shell = shells({ ctx, ui, task, changed, onTop: (isTop) => {
+        if (button) button.Withdraw();
+        button = isTop ? ctx.AddSlot({
+            id: "titlebar", at: "titlebar.end", order,
+            render: (/** @type {any} */ view) => view.Memo("titlebar", `${changed.Version()}`, () => {
+                const color = state.open ? "text-strong" : "icon-weak";
+                return ui.row({}, [ui.row({
+                    key: `${key}-button`, minW: 32, h: 28, px: 8, gap: 4, center: true, radius: 6, role: "button", label: title, help: title, fill: state.open ? "surface-press" : undefined,
+                    hover: "surface-hover", press: "surface-press", onPress: view.Handler(() => openPage()),
+                }, [ui.icon(icon, { size: 16, color }), badge() ? ui.text(String(badge()), { size: 12, weight: "medium", color: "text-interactive" }) : null].filter(Boolean))]);
+            }),
+        }) : null;
+    } });
 
     /** Tells other plugins with such a page that this one is open. @type {any} */
     let sign = null;
@@ -35,12 +60,31 @@ module.exports = ({ ui, task, App, Commands, Composer, Contracts, Layout, change
 
     /** False where there is no place for it, and nothing opens. */
     function open() {
-        if (App.Platform !== "macos" || !state.row || Layout.Narrow()) return false;
-        Object.assign(state, { open: true, docked: true });
+        if (App.Platform !== "macos" || (!state.row && !shell.isTop()) || Layout.Narrow()) return false;
+        state.open = true;
         sign = Contracts.Register("sidebar.page", { key });
+        leaveApps();
         changed.Fire();
         focus();
         return true;
+    }
+
+    /** The app marks its own page as the open one, and goes nowhere when it is chosen again. So it goes back to what was before. */
+    function leaveApps() {
+        const isApps = () => ["automations", "home"].includes(App.Route().kind);
+        if (!isApps()) return;
+        state.leaving = true;
+        state.asking++;
+        Commands.Run("back");
+        task.delay(0.1, () => {
+            const tabs = Tabs.List();
+            if (state.open && isApps() && tabs.length) Tabs.Focus(tabs[tabs.length - 1].id);
+            task.delay(0.4, () => {
+                state.leaving = false;
+                state.asking--;
+                focus();
+            });
+        });
     }
 
     /** Takes the keyboard from the composer, which takes it back when the user presses the session under the page. */
@@ -59,16 +103,18 @@ module.exports = ({ ui, task, App, Commands, Composer, Contracts, Layout, change
         }
     }
 
-    App.RouteChanged.Connect(close);
+    App.RouteChanged.Connect(() => {
+        if (!state.leaving) close();
+    });
     Composer.FocusChanged.Connect((/** @type {boolean} */ focused) => {
         if (focused && !state.asking) close();
     });
 
+    /** False leaves the shortcut to the app. */
     function toggleSidebar() {
-        if (!Commands.Run("sidebar")) return;
-        state.docked = !state.docked;
-        changed.Fire();
-        focus();
+        const moved = shell.toggle();
+        if (moved && state.open) focus();
+        return moved;
     }
 
     /** Tells the width of the sidebar's row it is in: a square as wide as the rest of the row, with a line for each point. @param {any} view */
@@ -93,32 +139,31 @@ module.exports = ({ ui, task, App, Commands, Composer, Contracts, Layout, change
     /** @param {any} view @param {any} props @param {string} version @param {() => any} body */
     function render(view, props, version, body) {
         changed.Version();
-        if (!state.open) return null;
+        const cover = state.row ? shell.cover(view, state.row + SIDE, toggleLabel(), { drawn: state.open, then: focus }) : null;
+        if (!state.open) return cover;
+        const isTop = shell.isTop();
+        const docked = shell.isDocked();
         const side = state.row + SIDE;
-        const left = (state.docked ? side : 0) + EDGE;
+        const left = (docked ? side : 0) + EDGE;
+        const top = isTop ? TITLEBAR : EDGE;
         const { width } = props;
         // Other plugins tell what they show below the window's content, as a terminal.
         const height = Contracts.List("window.layout").reduce((/** @type {number} */ rest, /** @type {any} */ item) => (item.at === "window.bottom" ? rest - item.height : rest), props.height);
         return ui.box({ w: "full", h: "full" }, [
             ui.frame({
-                key, pin: { left, top: EDGE }, w: width - left - EDGE, h: height - 2 * EDGE,
+                key, pin: { left, top }, w: width - left - EDGE, h: height - top - EDGE,
                 fill: "bg-base", radius: 10, shadow: "raised", clip: 10, focusable: true, role: "region", label: title,
                 // Takes the presses on its empty parts, which would reach the page under it.
                 onPress: view.Handler(() => {}),
             }, [
-                view.Memo("page", `${version}:${state.docked}`, () => ui.col({ w: "full", h: "full" }, [
-                    ui.row({ w: "full", h: 48, pl: state.docked ? 20 : 118, pr: 20, align: "center" }, bare ? [] : [ui.text(title, { weight: "medium", role: "heading" })]),
+                view.Memo("page", `${version}:${docked}:${isTop}`, () => ui.col({ w: "full", h: "full" }, [
+                    ui.row({ w: "full", h: 48, pl: docked || isTop ? 20 : shell.isFull() ? 46 : 118, pr: 20, align: "center" }, bare ? [] : [ui.text(title, { weight: "medium", role: "heading" })]),
                     body(),
                 ])),
             ]),
-            // Over the app's own button, which would move the sidebar without telling.
-            ui.box({
-                key: "sidebar-button", pin: { left: state.docked ? side - 31 : 90, top: 18 }, w: 28, h: 28, radius: 6, center: true,
-                role: "button", label: toggleLabel(), help: toggleLabel(), hover: "surface-hover", press: "surface-press",
-                onPress: view.Handler(toggleSidebar),
-            }, state.docked ? [] : [ui.icon("sidebar", { size: 16, color: "text-faint" })]),
-        ]);
+            cover,
+        ].filter(Boolean));
     }
 
-    return { isOpen, open, close, keep, toggleSidebar, ruler, render, watch: () => (changed.Version(), state.open), version: () => `${changed.Version()}` };
+    return { isOpen, open, close, keep, toggleSidebar, ruler, render, seen: shell.seen, watch: () => (changed.Version(), state.row > 0 && !shell.isTop()), version: () => `${changed.Version()}` };
 };

@@ -9,6 +9,8 @@ const DETAILS = "details";
 const FEW = 8;
 /** A plugin just added may take this long to start, in milliseconds. */
 const STARTING = 60_000;
+/** How long after the start new versions are looked for, and then how often, in seconds. */
+const CHECKS = { first: 15, next: 6 * 3600 };
 
 module.exports = plugin.defineWindow((ctx) => {
     const Server = ctx.GetService("Server");
@@ -25,6 +27,8 @@ module.exports = plugin.defineWindow((ctx) => {
     const Commands = ctx.GetService("Commands");
     const Composer = ctx.GetService("Composer");
     const Contracts = ctx.GetService("Contracts");
+    /** The new versions the user was told of. */
+    const told = ctx.GetService("Store").Value("told", /** @type {string[]} */ ([]));
     const changed = ctx.CreateSignal();
     const search = ctx.CreateEditor();
 
@@ -99,7 +103,7 @@ module.exports = plugin.defineWindow((ctx) => {
     }
     for (const event of ["plugin.", "skill.", "mcp.", "config."]) Server.OnEvent(event).Connect(soon);
 
-    const page = pages({ ui, task, App, Commands, Composer, Contracts, Layout, changed, title: t("page.title"), key: "plugins-page", toggleLabel: () => t("action.sidebar"), bare: true });
+    const page = pages({ ctx, ui, task, changed, title: t("page.title"), key: "plugins-page", toggleLabel: () => t("action.sidebar"), icon: "opencode-plugins:puzzle", order: 3, openPage: () => openPage(), badge: () => outdated().length, bare: true });
 
     /** @param {any} item @param {() => Promise<{ error: string }>} change */
     async function during(item, change) {
@@ -134,22 +138,56 @@ module.exports = plugin.defineWindow((ctx) => {
         return call("toggle", { kind: item.kind, id: item.id, target: item.target, on });
     }
 
+    const outdated = () => (state.entries ? state.entries.plugins.filter((item) => item.outdated) : []);
+
     /** @param {any} item */
     async function update(item) {
         await during(item, async () => {
-            const ok = await Plugins.UpdateAsync([item.target]);
-            if (ok) Toast.Info(t("updated", { name: item.title }));
-            return { error: ok ? "" : t("error.update") };
+            // OpenCode updates packages only. What came from a folder of a repository is got from there again.
+            const error = item.latest ? (await call("update", { target: item.target })).error : (await Plugins.UpdateAsync([item.target])) ? "" : t("error.update");
+            if (!error) {
+                state.added = System.Now();
+                Toast.Info(t("updated", { name: item.title }));
+            }
+            return { error };
+        });
+    }
+
+    /** This plugin is the last one, as its update ends what it does here. */
+    async function updateAll() {
+        for (const item of outdated().sort((a, b) => Number(a.id === RPC) - Number(b.id === RPC))) if (!state.busy[item.key]) await update(item);
+    }
+
+    /** Tells once of each new version. */
+    async function propose() {
+        await call("check", { force: false });
+        await load();
+        const items = outdated();
+        const names = items.map((item) => `${item.target}@${item.latest || item.version}`);
+        const isNew = names.some((name) => !told.Get().includes(name));
+        told.Set(names);
+        if (!isNew || page.isOpen()) return;
+        const [first] = items;
+        Toast.Show({
+            title: items.length > 1 ? count("updates", items.length) : t("update.one", { name: first.title }),
+            description: items.length > 1 ? items.map((item) => item.title).join(", ") : first.latest ? t("update.versions", { from: first.version, to: first.latest }) : undefined,
+            icon: "opencode-plugins:puzzle", duration: 20,
+            actions: [
+                { label: t(items.length > 1 ? "action.updateAll" : "action.update"), run: () => task.spawn(updateAll) },
+                { label: t("action.look"), variant: "secondary", run: () => !page.isOpen() && openPage() },
+            ],
         });
     }
 
     async function check() {
         state.loading = true;
         changed.Fire();
-        await Plugins.CheckUpdatesAsync();
+        const [{ value, error }] = await Promise.all([call("check", { force: true }), Plugins.CheckUpdatesAsync()]);
         await load();
-        const found = state.entries ? state.entries.plugins.filter((item) => item.outdated).length : 0;
-        Toast.Info(found ? count("updates", found) : t("updates.none"));
+        const found = outdated().length;
+        const silent = value ? value.unreachable.map((/** @type {string} */ url) => url.replace(/^\w+:\/\/(git@)?|\.git$/g, "")).join(", ") : "";
+        if (error || silent) Toast.Error(error || t("updates.unreachable", { names: silent }));
+        if (found || !(error || silent)) Toast.Info(found ? count("updates", found) : t("updates.none"));
     }
 
     /** @param {any} item */
@@ -214,7 +252,7 @@ module.exports = plugin.defineWindow((ctx) => {
             ui.col({ grow: 1, minW: 0, gap: 2, opacity: item.on ? 1 : 0.6 }, [
                 ui.row({ w: "full", gap: 8, align: "center" }, [
                     ui.text(item.title, { weight: "medium", color: "text-strong", truncate: true }),
-                    item.version ? ui.text(item.version, { size: 12, color: "text-weaker", noWrap: true }) : null,
+                    item.version ? ui.text(item.latest ? t("update.versions", { from: item.version, to: item.latest }) : item.version, { size: 12, color: "text-weaker", noWrap: true }) : null,
                     told ? ui.text(told.text, { size: 12, color: told.color, noWrap: true }) : null,
                 ].filter(Boolean)),
                 ui.text(about(item), { size: 12, color: "text-weak", truncate: true }),
@@ -295,7 +333,10 @@ module.exports = plugin.defineWindow((ctx) => {
         const shown = isWhole ? items : items.slice(0, FEW);
         const draw = (/** @type {any} */ item) => row(view, item);
         return ui.col({ key: `section-${id}`, w: "full", gap: 6 }, [
-            ui.row({ w: "full", px: 10, gap: 8, align: "center" }, [ui.text(t(`section.${id}`), { weight: "medium", color: "text-strong", role: "heading" }), ui.text(String(items.length), { size: 12, color: "text-weaker" })]),
+            ui.row({ w: "full", px: 10, gap: 8, align: "center" }, [ui.text(t(`section.${id}`), { weight: "medium", color: "text-strong", role: "heading" }), ui.text(String(items.length), { size: 12, color: "text-weaker" }),
+                ui.box({ grow: 1 }),
+                id === "plugins" && outdated().length > 1 ? ui.button({ text: t("action.updateAll"), size: "small", variant: "neutral", onPress: view.Handler(() => task.spawn(updateAll)) }) : null,
+            ].filter(Boolean)),
             items.length ? (id === "skills" ? pairs(shown, draw) : ui.col({ w: "full", gap: 2, role: "list" }, shown.map(draw))) : ui.box({ px: 10, py: 6 }, [ui.text(none, { color: "text-weak", wrap: true })]),
             isWhole ? null : ui.row({ px: 6 }, [ui.button({ text: t("action.all", { count: items.length }), size: "small", variant: "ghost", onPress: view.Handler(() => {
                 state.whole[id] = true;
@@ -384,6 +425,7 @@ module.exports = plugin.defineWindow((ctx) => {
                 [t("detail.author"), item.author],
                 [t("detail.parts"), parts.join("\n")],
                 [t("detail.id"), item.id],
+                [t("detail.from"), item.from],
                 [t(item.kind === "connector" ? "detail.runs" : "detail.source"), item.target.replace(/^\/(Users|home)\/[^/]+/, "~")],
             ].filter(([, value]) => value);
             return ui.col({ w: "full" }, [
@@ -407,6 +449,7 @@ module.exports = plugin.defineWindow((ctx) => {
         at: "sidebar.section",
         order: -90,
         render: (view) => {
+            page.seen();
             // The app leaves 10 points above plugins' sections and 8 between them, and 3 between its own entries.
             const isFirst = Contracts.List("sidebar.layout").filter((item) => item.at === "sidebar.section").length < 2;
             return view.Memo("nav", `${page.version()}:${isFirst}`, () =>
@@ -419,8 +462,17 @@ module.exports = plugin.defineWindow((ctx) => {
                     page.ruler(view),
                     ui.icon("opencode-plugins:puzzle", { size: 16, color: page.isOpen() ? "text-chrome" : "text-faint", hoverGroupColor: "text-chrome" }),
                     ui.text(t("page.title"), { color: page.isOpen() ? "text-chrome" : "text-faint", hoverGroupColor: "text-chrome", truncate: true, grow: 1 }),
-                ]));
+                    outdated().length ? ui.text(String(outdated().length), { size: 12, weight: "medium", color: "text-interactive" }) : null,
+                ].filter(Boolean)));
         },
+    });
+
+    task.spawn(async () => {
+        await task.wait(CHECKS.first);
+        while (true) {
+            await propose();
+            await task.wait(CHECKS.next);
+        }
     });
 
     ctx.AddCommand({ id: "open", title: t("page.title"), description: t("page.about"), run: openPage });

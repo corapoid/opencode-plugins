@@ -33,9 +33,12 @@ export function run(program: string, args: string[], options: { cwd?: string; en
 }
 
 /** Brings the files into an empty folder and runs nothing of theirs. Returns the folder that holds them. */
-export async function fetchInto(source: Source, folder: string): Promise<string> {
+export async function fetchInto(source: Source, folder: string, note: (commit: string) => void = () => {}): Promise<string> {
   await mkdir(folder, { recursive: true })
-  if (source.type === "git") await clone(source, folder)
+  if (source.type === "git") {
+    await clone(source, folder)
+    note((await run("git", ["rev-parse", "HEAD"], { cwd: folder })).output.trim())
+  }
   else if (source.type === "npm") await registry(source.spec, folder)
   else if (source.type === "archive") {
     const file = `${folder}.download`
@@ -64,11 +67,15 @@ export async function fetchInto(source: Source, folder: string): Promise<string>
 /** Not part of a plugin, or got anew. */
 const SKIPPED = new Set([".git", "node_modules"])
 
+/** It may not ask for a password, which nobody would see. */
+export const SILENT = {
+  args: ["-c", "core.hooksPath=/dev/null", "-c", "protocol.ext.allow=never"],
+  env: { GIT_TERMINAL_PROMPT: "0", GIT_ASKPASS: "true", GIT_SSH_COMMAND: "ssh -o BatchMode=yes -o ConnectTimeout=15" },
+}
+
 async function clone(source: Extract<Source, { type: "git" }>, folder: string) {
-  // It may not ask for a password, which nobody would see.
-  const env = { GIT_TERMINAL_PROMPT: "0", GIT_ASKPASS: "true", GIT_SSH_COMMAND: "ssh -o BatchMode=yes -o ConnectTimeout=15" }
-  const args = ["-c", "core.hooksPath=/dev/null", "-c", "protocol.ext.allow=never", "clone", "--quiet", "--depth", "1", "--single-branch", ...(source.ref ? ["--branch", source.ref] : []), "--", source.url, folder]
-  const result = await run("git", args, { env })
+  const args = [...SILENT.args, "clone", "--quiet", "--depth", "1", "--single-branch", ...(source.ref ? ["--branch", source.ref] : []), "--", source.url, folder]
+  const result = await run("git", args, { env: SILENT.env })
   if (result.missing) throw new Refusal("no_git")
   if (result.late) throw new Refusal("timeout")
   if (result.code !== 0) throw new Refusal("unreachable", lastLine(result.output))

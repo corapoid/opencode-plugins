@@ -236,7 +236,7 @@ module.exports = plugin.defineWindow((ctx) => {
         }),
     };
     const content = views(app);
-    const page = pages({ ui, task, App, Commands, Composer, Contracts: ctx.GetService("Contracts"), Layout, changed: ctx.CreateSignal(), title: "Orchestrator", key: "orchestrator-page", toggleLabel: () => t("action.sidebar") });
+    const page = pages({ ctx, ui, task, changed: ctx.CreateSignal(), title: "Orchestrator", key: "orchestrator-page", toggleLabel: () => t("action.sidebar"), icon: "opencode-orchestrator:fleet", order: 2, openPage: () => openPage() });
 
     Server.OnEvent(`rpc.${RPC}.updated`).Connect(app.refresh);
     Server.Connected.Connect((up) => {
@@ -317,7 +317,8 @@ module.exports = plugin.defineWindow((ctx) => {
         id: "nav",
         at: "sidebar.section",
         order: -100,
-        render: (view, props) =>
+        render: (view, props) => (
+            page.seen(),
             view.Memo("nav", `${props.directory || ""}:${page.version()}`, () =>
                 ui.row({
                     // The app leaves 10 points above plugins' sections, and 3 between its own entries.
@@ -330,7 +331,7 @@ module.exports = plugin.defineWindow((ctx) => {
                     ui.icon("opencode-orchestrator:fleet", { size: 16, color: page.isOpen() ? "text-chrome" : "text-faint", hoverGroupColor: "text-chrome" }),
                     ui.text("Orchestrator", { color: page.isOpen() ? "text-chrome" : "text-faint", hoverGroupColor: "text-chrome", truncate: true, grow: 1 }),
                 ]),
-            ),
+            )),
     });
 
     ctx.AddCommand({

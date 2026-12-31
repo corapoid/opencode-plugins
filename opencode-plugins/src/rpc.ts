@@ -13,6 +13,8 @@ export const PluginsRpc = Rpc.define({
     list: { input: input(), output, errors },
     look: { input: input({ source: text }), output, errors },
     install: { input: input({ token: text, skills: { type: "array", items: text } }), output, errors },
+    check: { input: input({ force: flag }), output, errors },
+    update: { input: input({ target: text }), output, errors },
     cancel: { input: input({ token: text }), output, errors },
     remove: { input: input({ kind: text, id: text, target: text }), output, errors },
     toggle: { input: input({ kind: text, id: text, target: text, on: flag }), output, errors },

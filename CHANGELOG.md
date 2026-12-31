@@ -4,6 +4,13 @@ Each plugin has its own version, the one in its `package.json`. The newest is fi
 
 ## opencode-projects
 
+### 0.6.0 - 2026-12-31
+
+- The terminal is as wide as the page above it, and the sidebar goes down to the window's end.
+- Works with tabs at the top: the list of projects opens from the titlebar in place of **Home**, and the terminal has its icon there.
+- **Sessions**, **Session artifacts** and each group of artifacts in the right panel collapse, and stay so.
+- Only one entry of the menu is marked as open. An open terminal and a project under a plugin's page no longer look like the current page.
+
 ### 0.5.0 - 2026-12-31
 
 - One terminal for the whole window, the same in every project and on every screen. Its shell keeps running when the panel is hidden, the project changes or the app restarts.
@@ -36,6 +43,11 @@ Each plugin has its own version, the one in its `package.json`. The newest is fi
 - First version: a list of projects in the sidebar, and a panel with the project's sessions and the session's artifacts.
 
 ## opencode-orchestrator
+
+### 0.2.6 - 2026-12-31
+
+- Works with tabs at the top, where the board opens from the titlebar.
+- Fixed: **Automations** stayed marked in the menu when the board was opened from it.
 
 ### 0.2.5 - 2026-12-31
 
@@ -74,6 +86,13 @@ Each plugin has its own version, the one in its `package.json`. The newest is fi
 
 ## opencode-plugins
 
+### 0.2.0 - 2026-12-31
+
+- Finds new versions of plugins added from a folder of a repository, proposes the update in a notice and shows the number of updates in the menu. Also covers plugins copied by hand whose `package.json` names their repository.
+- **Update all**.
+- Works with tabs at the top, where the page opens from the titlebar.
+- Fixed: **Automations** stayed marked in the menu when the page was opened from it.
+
 ### 0.1.2 - 2026-12-31
 
 - Fixed: a plugin listed outside the main configuration file, for example in `~/.opencode/opencode.json`, couldn't be turned off. It is now turned off and removed in the file that lists it.
@@ -90,6 +109,10 @@ Each plugin has its own version, the one in its `package.json`. The newest is fi
 
 ## opencode-aws
 
+### 0.1.3 - 2026-12-31
+
+- Stays at the bottom of the sidebar beside the terminal of opencode-projects.
+
 ### 0.1.2 - 2026-12-31
 
 - The icon is the plugin's own and no longer needs `opencode-github-account` for its place at the bottom of the sidebar. A click opens the list of accounts there in every case.
@@ -103,6 +126,10 @@ Each plugin has its own version, the one in its `package.json`. The newest is fi
 - First version: AWS accounts with the state of their sessions and the time left, and login through SSO, saml2aws and aws-azure-login.
 
 ## opencode-github-account
+
+### 0.1.8 - 2026-12-31
+
+- Stays at the bottom of the sidebar beside the terminal of opencode-projects.
 
 ### 0.1.7 - 2026-12-31
 
@@ -138,6 +165,10 @@ Each plugin has its own version, the one in its `package.json`. The newest is fi
 
 ## opencode-agent-updates
 
+### 0.1.6 - 2026-12-31
+
+- Stays at the bottom of the sidebar beside the terminal of opencode-projects.
+
 ### 0.1.5 - 2026-12-31
 
 - The icon is the plugin's own and no longer needs `opencode-github-account` for its place at the bottom of the sidebar.
@@ -165,6 +196,10 @@ Each plugin has its own version, the one in its `package.json`. The newest is fi
 - First version: installed and newest versions of ten agents, and updates after you confirm the commands.
 
 ## opencode-usage
+
+### 0.1.3 - 2026-12-31
+
+- `package.json` names the repository, so that opencode-plugins finds new versions.
 
 ### 0.1.2 - 2026-12-31
 

@@ -1,14 +1,18 @@
 const { keyOfChord, CHORDS } = require("./keys.js");
 
+/** The space around it, as the app has around its pages. */
+const EDGE = 8;
+
 /**
- * One terminal of the whole window, below everything else. The app's own ones belong to a session each and go away
+ * One terminal of the whole window, below everything but the sidebar. The app's own ones belong to a session each and go away
  * with it, so these are kept on the server for a session that doesn't exist. The app draws them and takes the mouse.
  * It hands the keyboard only to those of the session on screen, so the keys go to the shell through the server half of
  * the plugin.
  *
- * @param {any} deps `folder` tells where a new one starts, `ask` calls the server half.
+ * @param {any} deps `folder` tells where a new one starts, `ask` calls the server half. `side` is
+ * the sidebar's width, or 0.
  */
-module.exports = ({ ctx, ui, t, changed, folder, ask }) => {
+module.exports = ({ ctx, ui, t, changed, folder, ask, shell, side }) => {
     const Terminal = ctx.GetService("Terminal");
     const Server = ctx.GetService("Server");
     const Layout = ctx.GetService("Layout");
@@ -34,23 +38,24 @@ module.exports = ({ ctx, ui, t, changed, folder, ask }) => {
     const open = Store.Value("terminal.open", false);
     const height = Store.Value("terminal.height", 280);
     const chosen = Store.Value("terminal.chosen", "");
-    const state = { busy: false, had: false, failed: false, why: "", from: 0, room: 600 };
+    const state = { busy: false, had: false, failed: false, why: "", from: 0, room: 600, wide: 1200 };
 
     /** The ones the server has. The app forgets those whose shell ended. */
     const list = () => /** @type {{ id: string, title: string, number: number }[]} */ (Terminal.List(OWNER).filter((/** @type {any} */ item) => !item.hidden));
     const active = () => list().find((item) => item.id === chosen.Get()) || list()[0];
     const tall = () => Math.round(Math.max(LOWEST, Math.min(height.Get(), state.room * 0.7)));
 
-    /** Tells plugins with a page over the window how much is taken below. @type {any} */
+    /** Tells other plugins how much is taken below, and how wide the sidebar is that goes on beside it. @type {any} */
     let taken = null;
-    let told = 0;
+    let told = "";
     function tell() {
-        const now = open.Get() ? tall() : 0;
-        if (now === told) return;
-        told = now;
+        const now = open.Get() ? { at: "window.bottom", height: tall(), sidebar: side() } : null;
+        if (JSON.stringify(now) === told) return;
+        told = JSON.stringify(now);
         if (taken) taken.Withdraw();
-        taken = now ? Contracts.Register("window.layout", { at: "window.bottom", height: now }) : null;
+        taken = now ? Contracts.Register("window.layout", now) : null;
     }
+    changed.Connect(() => task.defer(tell));
 
     /** The app lists them when one is chosen. @param {string} id */
     const choose = (id) => {
@@ -201,7 +206,7 @@ module.exports = ({ ctx, ui, t, changed, folder, ask }) => {
         const shown = open.Get();
         const keys = Commands.Keybind(COMMAND);
         return ui.box({ key: "terminal-place", pin: { left: 0, right: 0, top }, h: 28, raise: true, fill: "bg-weak" }, [
-            ui.row({ key: "terminal-row", w: "full", h: 28, px: 8, gap: 8, radius: 6, align: "center", hoverGroup: true, role: "button", label: label(), help: label(), helpSide: "right", fill: shown ? "surface-press" : undefined, hover: "surface-hover", press: "surface-press", onPress: pressed(view) }, [
+            ui.row({ key: "terminal-row", w: "full", h: 28, px: 8, gap: 8, radius: 6, align: "center", hoverGroup: true, role: "button", label: label(), help: label(), helpSide: "right", hover: "surface-hover", press: "surface-press", onPress: pressed(view) }, [
                 ui.icon("terminal", { size: 16, color: shown ? "text-strong" : "text-faint", hoverGroupColor: "text-strong" }),
                 ui.text(t("terminal.title"), { size: 13, color: shown ? "text-strong" : "text-faint", hoverGroupColor: "text-strong", truncate: true, grow: 1 }),
                 keys ? ui.box({ revealOnHover: true }, [ui.keybind({ command: COMMAND })]) : null,
@@ -216,6 +221,8 @@ module.exports = ({ ctx, ui, t, changed, folder, ask }) => {
         render: (/** @type {any} */ view) => {
             const shown = open.Get();
             changed.Version();
+            // Tabs on top have it in the titlebar.
+            if (shell.isTop()) return null;
             return ui.box({ key: "terminal-button", w: 28, h: 28, radius: 6, center: true, role: "button", label: label(), help: label(), fill: shown ? "surface-press" : undefined, hover: "surface-hover", press: "surface-press", onPress: pressed(view) }, [
                 ui.icon("terminal", { size: 16, color: shown ? "text-strong" : "icon-weak" }),
             ]);
@@ -251,12 +258,14 @@ module.exports = ({ ctx, ui, t, changed, folder, ask }) => {
                     small(view, `terminal-close-${item.id}`, "close", t("terminal.close"), () => task.spawn(() => close(item.id))),
                 ]);
             };
-            return ui.frame({ key: "terminal-dock", w: "full", h: high, fill: "bg-base", keys: ["cmd+v", "cmd+c", ...CHORDS], onKey: view.Handler((/** @type {any} */ event) => {
+            const left = side() + EDGE;
+            const inner = high - EDGE - HEAD;
+            // Beside the sidebar there is nothing here, and what the sidebar holds is drawn over it.
+            return ui.box({ w: "full", h: high }, [ui.frame({ key: "terminal-dock", pin: { left, top: 0 }, w: state.wide - left - EDGE, h: high - EDGE, fill: "bg-base", radius: 10, shadow: "raised", clip: 10, keys: ["cmd+v", "cmd+c", ...CHORDS], onKey: view.Handler((/** @type {any} */ event) => {
                 press(keyOfChord(event.keyName));
                 Layout.Focus(KEYS);
             }) }, [
-                ui.divider(),
-                ui.row({ w: "full", h: HEAD - 1, px: 8, gap: 4, align: "center" }, [
+                ui.row({ w: "full", h: HEAD, px: 8, gap: 4, align: "center" }, [
                     ui.row({ gap: 4, align: "center", role: "tablist", label: t("terminal.title"), scrollX: true }, items.map(tab)),
                     ui.box({ grow: 1 }),
                     small(view, "terminal-new", "plus", t("terminal.new"), () => task.spawn(async () => {
@@ -265,8 +274,8 @@ module.exports = ({ ctx, ui, t, changed, folder, ask }) => {
                     small(view, "terminal-hide", "chevron-down", t("terminal.hide"), toggle),
                 ]),
                 now
-                    ? ui.box({ key: "terminal-screen", w: "full", h: high - HEAD, clip: true }, [ui.col({ pin: { left: 0, right: 0, top: -BAR }, h: high - HEAD + BAR }, [ui.terminalSurface({ narrow: true, sessionId: OWNER })])])
-                    : ui.box({ w: "full", h: high - HEAD, center: true }, [state.failed ? ui.text(state.why || t("terminal.failed"), { color: "text-faint" }) : ui.loader({ size: 14 })]),
+                    ? ui.box({ key: "terminal-screen", w: "full", h: inner, clip: true }, [ui.col({ pin: { left: 0, right: 0, top: -BAR }, h: inner + BAR }, [ui.terminalSurface({ narrow: true, sessionId: OWNER })])])
+                    : ui.box({ w: "full", h: inner, center: true }, [state.failed ? ui.text(state.why || t("terminal.failed"), { color: "text-faint" }) : ui.loader({ size: 14 })]),
                 ui.box({ pin: { left: -12, top: HEAD }, w: 1, h: 1 }, [ui.surface({ key: KEYS, w: 1, h: 1, label: t("terminal.title"), onKeyDown: view.Handler(press) })]),
                 ui.box({ key: "terminal-edge", pin: { left: 0, right: 0, top: 0 }, h: 5, cursor: "row-resize", onDrag: view.Handler((/** @type {any} */ event) => {
                     if (event.phase === "down") state.from = tall();
@@ -274,7 +283,7 @@ module.exports = ({ ctx, ui, t, changed, folder, ask }) => {
                     tell();
                     changed.Fire();
                 }) }),
-            ]);
+            ])]);
         },
     });
 
@@ -283,11 +292,14 @@ module.exports = ({ ctx, ui, t, changed, folder, ask }) => {
 
     return {
         row,
+        toggle,
+        label,
+        isOpen: () => open.Get(),
         /** What it takes from the height of the window. */
         height: () => (open.Get() ? tall() : 0),
-        /** @param {number} value The window's height. */
-        fit: (value) => {
-            state.room = value;
+        /** @param {number} wide @param {number} high The window's size. */
+        fit: (wide, high) => {
+            Object.assign(state, { wide, room: high });
             task.defer(tell);
         },
     };
