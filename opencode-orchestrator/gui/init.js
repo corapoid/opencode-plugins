@@ -35,7 +35,7 @@ module.exports = plugin.defineWindow((ctx) => {
     /** What belongs to one project. `setup` is its steps, and the agents and models to choose from. */
     const fresh = () => ({ workers: /** @type {any[] | null} */ (null), error: "", tasks: noTasks(), setup: /** @type {any} */ (null), setupError: "" });
     /** `busy` is the worker or issue whose action is on its way, so it isn't sent twice. */
-    const state = { directory: "", tab: "board", busy: "", projects: /** @type {{ directory: string, name: string }[]} */ ([]), ...fresh() };
+    const state = { directory: "", tab: "board", busy: "", brief: 0, projects: /** @type {{ directory: string, name: string }[]} */ ([]), ...fresh() };
 
     /** The answer of a method, or the reason it gave in the user's language. @param {string} method @param {any} input */
     async function call(method, input) {
@@ -55,6 +55,16 @@ module.exports = plugin.defineWindow((ctx) => {
         const code = failed.data && failed.data.code;
         const error = code && I18n.Has(`error.${code}`) ? t(`error.${code}`, failed.data.params) : failed.message || answer.error || t("load.silent");
         return { stale, value: null, error };
+    }
+
+    /** Most is there at once. Until this has passed, nothing says that it is still loading, as that would only flash. */
+    function waitBriefly() {
+        const mine = ++state.brief;
+        task.delay(0.4, () => {
+            if (mine !== state.brief) return;
+            state.brief = 0;
+            changed.Fire();
+        });
     }
 
     let attempt = 0;
@@ -112,6 +122,7 @@ module.exports = plugin.defineWindow((ctx) => {
     function show(directory) {
         if (directory === state.directory) return;
         Object.assign(state, { directory, busy: "" }, fresh());
+        waitBriefly();
         changed.Fire();
         task.spawn(load);
         // Names of the models on the cards come with the steps.
@@ -305,6 +316,7 @@ module.exports = plugin.defineWindow((ctx) => {
     /** From the sidebar: in the place of the page beside it, as Automations. @param {string} [directory] */
     function openPage(directory) {
         if (page.isOpen()) return page.close();
+        if (!state.directory) waitBriefly();
         if (!page.open()) return openBoard();
         const routed = Sessions.Routed();
         showProject((routed && routed.directory) || directory);

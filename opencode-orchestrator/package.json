@@ -1,6 +1,6 @@
 {
   "name": "opencode-orchestrator",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "description": "Experimental. Orchestrator for opencode: plans work, runs workers in their own git worktrees and follows their PRs through CI and review to merge.",
   "type": "module",
   "license": "MIT",

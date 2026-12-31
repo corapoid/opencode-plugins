@@ -52,7 +52,8 @@ module.exports = plugin.defineWindow((ctx) => {
         folder: "",
         file: "",
         failed: "",
-        loading: false,
+        /** Loading for long enough to say so. */
+        slow: false,
         /** What is being changed, by its key. @type {Record<string, boolean>} */
         busy: {},
         /** Sections listed in full. @type {Record<string, boolean>} */
@@ -83,12 +84,18 @@ module.exports = plugin.defineWindow((ctx) => {
     let turn = 0;
     async function load() {
         const mine = ++turn;
-        state.loading = true;
+        let waits = true;
+        // Most is there at once, and a mark for that would only flash.
+        task.delay(0.4, () => {
+            if (mine !== turn || !waits) return;
+            state.slow = true;
+            changed.Fire();
+        });
         const directory = folder();
         const at = directory ? `?location%5Bdirectory%5D=${Server.EncodeUri(directory)}` : "";
         const [known, ...answers] = await Promise.all([call("list"), ...["plugin", "mcp", "skill"].map((name) => Server.RequestAsync("GET", `/api/${name}${at}`, null, { timeout: 30 }))]);
         if (mine !== turn) return;
-        state.loading = false;
+        waits = state.slow = false;
         const [running, servers, skills] = answers.map((answer) => (answer.ok && answer.json && Array.isArray(answer.json.data) ? answer.json.data : null));
         state.failed = known.error || (running && servers && skills ? "" : t("error.silent"));
         if (known.value) {
@@ -190,7 +197,6 @@ module.exports = plugin.defineWindow((ctx) => {
     }
 
     async function check() {
-        state.loading = true;
         changed.Fire();
         const [{ value, error }] = await Promise.all([call("check", { force: true }), Plugins.CheckUpdatesAsync()]);
         await load();
@@ -370,7 +376,7 @@ module.exports = plugin.defineWindow((ctx) => {
     /** @param {any} view */
     function lists(view) {
         const { entries, filter } = state;
-        if (!entries) return state.failed ? [ui.col({ px: 10, gap: 10, align: "start" }, [ui.text(state.failed, { color: "text-weak", wrap: true }), ui.button({ text: t("action.retry"), size: "small", variant: "neutral", onPress: view.Handler(() => task.spawn(load)) })])] : [ui.box({ px: 10 }, [ui.loader({ size: 16 })])];
+        if (!entries) return state.failed ? [ui.col({ px: 10, gap: 10, align: "start" }, [ui.text(state.failed, { color: "text-weak", wrap: true }), ui.button({ text: t("action.retry"), size: "small", variant: "neutral", onPress: view.Handler(() => task.spawn(load)) })])] : state.slow ? [ui.box({ px: 10 }, [ui.loader({ size: 16 })])] : [];
         const matches = matcher(search.Text());
         const isSearching = search.Text().trim() !== "";
         const kinds = ["plugins", "connectors", "skills"].filter((kind) => filter === "all" || filter === kind);
@@ -389,7 +395,7 @@ module.exports = plugin.defineWindow((ctx) => {
                     ui.row({ w: "full", align: "center", gap: 8 }, [
                         ui.text(t("page.title"), { size: 24, weight: "medium", color: "text-strong", role: "heading" }),
                         ui.box({ grow: 1 }),
-                        state.loading && state.entries ? ui.loader({ size: 14 }) : null,
+                        state.slow && state.entries ? ui.loader({ size: 14 }) : null,
                         ui.box({ key: "plugins-more", w: 32, h: 32, radius: 8, center: true, role: "button", label: t("action.more"), help: t("action.more"), hover: "surface-hover", menuTrigger: true, onPress: view.Handler(() => task.spawn(pageMenu)) }, [ui.icon("outline-dots", { size: 18, color: "icon-base" })]),
                     ].filter(Boolean)),
                     ui.row({ w: "full", gap: 10, align: "center" }, [

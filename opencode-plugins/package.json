@@ -1,6 +1,6 @@
 {
   "name": "opencode-plugins",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "A page with all plugins, connectors and skills of OpenCode Desktop. Adds new ones from a link to a repository, an npm package, an archive or a folder.",
   "type": "module",
   "license": "MIT",

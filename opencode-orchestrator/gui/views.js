@@ -51,7 +51,7 @@ module.exports = (app) => {
     /** @param {any} view */
     function boardTab(view) {
         if (state.error && !state.workers) return failure(view, t("load.failed"), state.error, app.refresh);
-        if (!state.workers) return muted(t("loading"));
+        if (!state.workers) return state.brief ? ui.box({}) : muted(t("loading"));
         const columns = board.columns(state.workers);
         return ui.col({ w: "full", grow: 1, minH: 0, gap: 12 }, [
             state.workers.length ? null : muted(t("board.empty")),
@@ -146,7 +146,7 @@ module.exports = (app) => {
     /** @param {any} view */
     function settingsTab(view) {
         if (state.setupError && !state.setup) return failure(view, t("load.settings.failed"), state.setupError, app.loadSetup);
-        if (!state.setup) return muted(t("loading"));
+        if (!state.setup) return state.brief ? ui.box({}) : muted(t("loading"));
         const { settings } = state.setup;
         /** @param {string} id @param {string} key */
         const toggle = (id, key) => ui.settingsRow({ id, title: t(`settings.${id}`), description: t(`settings.${id}.note`) }, ui.switch({ label: t(`settings.${id}`), checked: settings[key], onChange: view.Handler((/** @type {any} */ event) => app.saveSettings({ ...settings, [key]: event.checked })) }));
@@ -168,7 +168,7 @@ module.exports = (app) => {
     /** @param {any} view @param {string} directory @param {boolean} [choose] */
     return (view, directory, choose = false) => {
         const tabs = ui.tabs({ value: state.tab, size: "small", items: ["board", "tasks", "settings"].map((id) => ({ id, label: t(`tab.${id}`) })), onChange: view.Handler((/** @type {any} */ event) => app.openTab(event.value)) });
-        const body = !directory ? muted(t("board.no_project")) : state.tab === "tasks" ? tasksTab(view) : state.tab === "settings" ? settingsTab(view) : boardTab(view);
+        const body = !directory ? (state.brief ? ui.box({}) : muted(t("board.no_project"))) : state.tab === "tasks" ? tasksTab(view) : state.tab === "settings" ? settingsTab(view) : boardTab(view);
         return [
             ui.row({ w: "full", gap: 12, align: "center" }, [tabs, ui.spacer(), project(view, directory, choose)]),
             body,

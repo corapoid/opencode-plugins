@@ -1,8 +1,8 @@
 # opencode-plugins
 
-Seven plugins for [OpenCode](https://github.com/anomalyco/opencode) Desktop. The interface is in English and Polish, depending on the app's language. They work with the tabs in the sidebar and at the top.
+Seven plugins for daily work in [OpenCode](https://github.com/anomalyco/opencode) Desktop. They add projects of several repositories, one terminal for the whole window, a page to manage plugins, an orchestrator of agents, and your accounts, agent versions and limits at a glance.
 
-![A project with its chat, sessions and artifacts](docs/projects.png)
+![The Plugins page in OpenCode Desktop](docs/plugins.png)
 
 ## Plugins
 
@@ -20,7 +20,7 @@ Each works on its own, and none needs another. The details, options and limitati
 
 ## Installation
 
-Requires OpenCode 2.6.7 or newer. The plugins were made and tested on macOS.
+Requires OpenCode 2.6.7 or newer. The plugins were made and tested on macOS. They work with the tabs in the sidebar and at the top, in English and Polish.
 
 Start with the Plugins page:
 
@@ -37,8 +37,6 @@ https://github.com/corapoid/opencode-plugins/tree/main/opencode-projects
 ```
 
 You can also copy each by hand, the same way as the first one. A plugin runs code with your permissions, so look through what you install.
-
-![The Plugins page](docs/plugins.png)
 
 ## Development
 

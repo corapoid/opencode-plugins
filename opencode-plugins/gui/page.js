@@ -21,6 +21,8 @@ module.exports = ({ ctx, ui, task, changed, title, key, toggleLabel, icon, order
     const TITLEBAR = 44;
     /** The ruler starts this far into the row, so that it has fewer lines. */
     const SKIP = 100;
+    /** The app fades in all that is new. This is over before it can be seen, and holds for all inside. */
+    const SUDDEN = "fade spring:0.001";
 
     const state = { open: false, row: 0, asking: 0, leaving: false };
 
@@ -140,7 +142,8 @@ module.exports = ({ ctx, ui, task, changed, title, key, toggleLabel, icon, order
     function render(view, props, version, body) {
         changed.Version();
         const cover = state.row ? shell.cover(view, state.row + SIDE, toggleLabel(), { drawn: state.open, then: focus }) : null;
-        if (!state.open) return cover;
+        // Something is always here, as the app fades in a slot that had nothing.
+        if (!state.open) return ui.box({ w: "full", h: "full" }, [cover].filter(Boolean));
         const isTop = shell.isTop();
         const docked = shell.isDocked();
         const side = state.row + SIDE;
@@ -151,7 +154,7 @@ module.exports = ({ ctx, ui, task, changed, title, key, toggleLabel, icon, order
         const height = Contracts.List("window.layout").reduce((/** @type {number} */ rest, /** @type {any} */ item) => (item.at === "window.bottom" ? rest - item.height : rest), props.height);
         return ui.box({ w: "full", h: "full" }, [
             ui.frame({
-                key, pin: { left, top }, w: width - left - EDGE, h: height - top - EDGE,
+                key, enter: SUDDEN, exit: "none", pin: { left, top }, w: width - left - EDGE, h: height - top - EDGE,
                 fill: "bg-base", radius: 10, shadow: "raised", clip: 10, focusable: true, role: "region", label: title(),
                 // Takes the presses on its empty parts, which would reach the page under it.
                 onPress: view.Handler(() => {}),

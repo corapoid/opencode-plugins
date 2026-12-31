@@ -64,6 +64,11 @@ Each plugin has its own version, the one in its `package.json`. The newest is fi
 
 ## opencode-orchestrator
 
+### 0.2.8 - 2026-12-31
+
+- The page opens and closes at once, without fading.
+- While it loads, it says so only after a moment, so that nothing flashes as it opens.
+
 ### 0.2.7 - 2026-12-31
 
 - Fixed: after the app's language changes, titles and tooltips follow it at once. Some stayed in the previous one.
@@ -110,6 +115,11 @@ Each plugin has its own version, the one in its `package.json`. The newest is fi
 - First version: an orchestrator, workers in git worktrees, a reviewer, and PRs followed through CI and review to the merge.
 
 ## opencode-plugins
+
+### 0.2.2 - 2026-12-31
+
+- The page opens and closes at once, without fading.
+- While it loads, it says so only after a moment, so that nothing flashes as it opens.
 
 ### 0.2.1 - 2026-12-31
 
