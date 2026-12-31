@@ -4,6 +4,10 @@ Each plugin has its own version, the one in its `package.json`. The newest is fi
 
 ## opencode-projects
 
+### 0.6.1 - 2026-12-31
+
+- Fixed: **Terminal** in the menu stayed bright while the search or another dialog dimmed the window.
+
 ### 0.6.0 - 2026-12-31
 
 - The terminal is as wide as the page above it, and the sidebar goes down to the window's end.

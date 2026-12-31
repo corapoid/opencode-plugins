@@ -782,7 +782,7 @@ module.exports = plugin.defineWindow((ctx) => {
                     // The app goes on with the same draft when its New session is pressed on one that is empty, and tells
                     // nobody. On Home it takes the project last used.
                     alone && state.free && ((route.kind === "draft" && now) || route.kind === "home")
-                        ? ui.box({ key: "new-free", pin: { left: 0, right: 0, top: place }, h: 28, raise: true, radius: 6, role: "button", label: t("action.new"), hover: "surface-hover", onPress: view.Handler(startFree) })
+                        ? ui.box({ key: "new-free", pin: { left: 0, right: 0, top: place }, h: 28, radius: 6, role: "button", label: t("action.new"), hover: "surface-hover", onPress: view.Handler(startFree) })
                         : null,
                     // As high as the room there is, the list leaves none to the app's own below it.
                     ui.col({ key: "projects-list", w: "full", ...(alone ? { h: space } : { maxH: Math.max(160, Math.round(space / 2)) }), gap: 10, scrollY: true, role: "list", label: t("list.title") }, low ? [] : listOf(view)),

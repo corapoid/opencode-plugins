@@ -1,7 +1,7 @@
 #:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
 id = "opencode-projects"
 name = "Projects"
-version = "0.6.0"
+version = "0.6.1"
 contract = "1.22"
 entry = "init.js"
 description = "A list of projects in the sidebar. A project opens as its chat beside its sessions and what they made"

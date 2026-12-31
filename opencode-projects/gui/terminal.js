@@ -205,7 +205,7 @@ module.exports = ({ ctx, ui, t, changed, folder, ask, shell, side }) => {
     const row = (view, top) => {
         const shown = open.Get();
         const keys = Commands.Keybind(COMMAND);
-        return ui.box({ key: "terminal-place", pin: { left: 0, right: 0, top }, h: 28, raise: true, fill: "bg-weak" }, [
+        return ui.box({ key: "terminal-place", pin: { left: 0, right: 0, top }, h: 28, fill: "bg-weak" }, [
             ui.row({ key: "terminal-row", w: "full", h: 28, px: 8, gap: 8, radius: 6, align: "center", hoverGroup: true, role: "button", label: label(), help: label(), helpSide: "right", hover: "surface-hover", press: "surface-press", onPress: pressed(view) }, [
                 ui.icon("terminal", { size: 16, color: shown ? "text-strong" : "text-faint", hoverGroupColor: "text-strong" }),
                 ui.text(t("terminal.title"), { size: 13, color: shown ? "text-strong" : "text-faint", hoverGroupColor: "text-strong", truncate: true, grow: 1 }),
