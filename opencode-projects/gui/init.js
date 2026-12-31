@@ -17,6 +17,8 @@ const LOOSE = 6;
 const ASKED = 2000;
 /** How far the sidebar's rows are from the window's edge. */
 const START = 11;
+/** The app fades in all that is new. This is over before it can be seen, and holds for all inside. */
+const SUDDEN = "fade spring:0.001";
 const CLEAR = ui.hex("#00000000");
 /** The ruler starts this far into the list, so that it has fewer lines. */
 const SKIP = 100;
@@ -602,13 +604,12 @@ module.exports = plugin.defineWindow((ctx) => {
     /** What other plugins of this set say they take in a part of the sidebar. @param {string} at */
     const taken = (at) => Contracts.List("sidebar.layout").filter((item) => item.at === at).reduce((sum, item) => sum + item.height + SIDEBAR.gap, 0);
     /** The app ends its sidebar above the terminal. What belongs below is then drawn over the window, by those it is of. */
-    const isLow = () => terminal.isOpen() && shell.isDocked();
-    const feet = () => (isLow() ? 0 : taken("sidebar.footer"));
+    const isLow = () => terminal.isHeld() && shell.isDocked();
     /** How high the sidebar's foot is. Without anything else there, it has room for the gauge alone. */
-    const foot = () => (feet() || SIDEBAR.gauge + SIDEBAR.gap) - SIDEBAR.gap;
+    const foot = () => (taken("sidebar.footer") || SIDEBAR.gauge + SIDEBAR.gap) - SIDEBAR.gap;
     const room = () => height - terminal.height() - SIDEBAR.above - taken("sidebar.section") - SIDEBAR.below - SIDEBAR.foot - foot() - state.squeeze;
     /** The same down to the window's end. */
-    const deep = () => room() + terminal.height() + foot() - (taken("sidebar.footer") || SIDEBAR.gauge + SIDEBAR.gap) + SIDEBAR.gap;
+    const deep = () => room() + terminal.height();
     /** Something else is in the foot of the app's own sidebar, so the list stays above it. */
     const isDeep = () => isLow() && fits() && !state.squeeze;
     const fits = () => !builtin.Get() && !Layout.Narrow() && room() > 100;
@@ -620,6 +621,7 @@ module.exports = plugin.defineWindow((ctx) => {
     function measure() {
         const now = measured;
         task.delay(0.3, () => {
+            if (now === measured && terminal.isMoving()) return measure();
             if (now !== measured || !fits() || seen >= foot()) return;
             state.squeeze += foot() - seen;
             changed.Fire();
@@ -636,7 +638,7 @@ module.exports = plugin.defineWindow((ctx) => {
             changed.Version();
             if (!fits()) return null;
             const lines = foot();
-            const others = feet() > 0;
+            const others = taken("sidebar.footer") > 0;
             return ui.box({ w: "full", h: others ? 0 : lines, mb: others ? -SIDEBAR.gap : 0 }, [
                 ui.box({ key: `gauge-${lines}`, pin: { left: 0, right: 0, top: 0 }, h: lines, opacity: 0 }, [
                     ui.virtualList({
@@ -674,8 +676,8 @@ module.exports = plugin.defineWindow((ctx) => {
             const project = current();
             return ui.box({ w: "full", h: "full" }, [
                 state.row > SKIP ? shell.cover(view, wide(), t("action.sidebar")) : null,
-                isDeep() ? ui.box({ key: "low", pin: { left: START, top: SIDEBAR.above + taken("sidebar.section") + 3 }, w: state.row, h: deep() }, [
-                    view.Memo("low", listVersion(deep()), () => ui.col({ key: "projects-low", w: "full", h: deep(), gap: 10, scrollY: true, role: "list", label: t("list.title") }, listOf(view))),
+                isDeep() ? ui.box({ key: "low", enter: SUDDEN, exit: "none", pin: { left: START, top: SIDEBAR.above + taken("sidebar.section") + 3 }, w: state.row, h: deep() }, [
+                    view.Memo("low", listVersion(deep()), () => ui.col({ key: "projects-low", enter: SUDDEN, exit: "none", w: "full", h: deep(), gap: 10, scrollY: true, role: "list", label: t("list.title") }, listOf(view))),
                 ]) : null,
                 // The app's own Home, which lists the sessions that the projects have.
                 isTop && !Layout.Narrow() && route.kind !== "settings" ? ui.box({ key: "projects-button", pin: { left: shell.isFull() ? 8 : 84, top: 8 }, w: 36, h: 28, fill: "bg-weak" }, [
@@ -785,7 +787,7 @@ module.exports = plugin.defineWindow((ctx) => {
                         ? ui.box({ key: "new-free", pin: { left: 0, right: 0, top: place }, h: 28, radius: 6, role: "button", label: t("action.new"), hover: "surface-hover", onPress: view.Handler(startFree) })
                         : null,
                     // As high as the room there is, the list leaves none to the app's own below it.
-                    ui.col({ key: "projects-list", w: "full", ...(alone ? { h: space } : { maxH: Math.max(160, Math.round(space / 2)) }), gap: 10, scrollY: true, role: "list", label: t("list.title") }, low ? [] : listOf(view)),
+                    ui.col({ key: "projects-list", w: "full", ...(alone ? { h: space } : { maxH: Math.max(160, Math.round(space / 2)) }), gap: 10, scrollY: true, role: "list", label: t("list.title") }, low ? [] : [ui.col({ enter: SUDDEN, exit: "none", w: "full", gap: 10 }, listOf(view))]),
                 ].filter(Boolean));
             });
         },

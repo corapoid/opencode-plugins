@@ -25,6 +25,8 @@ function placeIn(items, id) {
 const START = 11;
 const PADDING = 14;
 const BOTTOM = 10;
+/** The app fades in all that is new. This is over before it can be seen, and holds for all inside. */
+const SUDDEN = "fade spring:0.001";
 
 /**
  * A plugin's own item at the foot of the sidebar, in one line with those of other plugins that do the same. None of them
@@ -77,14 +79,14 @@ function foot({ ctx, ui, task, changed, id, order, grows = false, width, version
     /** How wide the sidebar is that another plugin draws down to the window's end, beside a terminal. The app's own ends above it. */
     const lower = () => (Contracts.List("window.layout").find((/** @type {any} */ item) => item.sidebar) || {}).sidebar || 0;
 
-    /** @param {any} view @param {boolean} stacked */
-    function item(view, stacked) {
+    /** @param {any} view @param {boolean} stacked @param {boolean} [isAway] Keeps its place empty, so that nothing else moves. */
+    function item(view, stacked, isAway) {
         const { isFirst, isEnd, before, after } = placeIn(Contracts.List(LINE), id);
         const own = width();
         if (!own) return null;
         // The app gives a slot's outermost element a key of its own, so what a menu opens beside is inside.
         return ui.row({ w: "full", h: HEIGHT, mt: isFirst || !stacked ? 0 : -HEIGHT - SPACE, pl: before, pr: after, align: "center", justify: isEnd ? "end" : "start" }, [
-            grows ? ui.row({ grow: 1, minW: 0 }, [draw(view)]) : ui.row({ w: own, h: HEIGHT }, [draw(view)]),
+            ...(isAway ? [] : [ui.row({ enter: SUDDEN, exit: "none", ...(grows ? { grow: 1, minW: 0 } : { w: own, h: HEIGHT }) }, [draw(view)])]),
         ]);
     }
     /** @param {any} view */
@@ -97,7 +99,7 @@ function foot({ ctx, ui, task, changed, id, order, grows = false, width, version
         render: (/** @type {any} */ view) => {
             shell.seen();
             const isLower = lower() > 0;
-            return view.Memo("foot", `${versions(view)}:${isLower}`, () => (isLower ? null : item(view, true)));
+            return view.Memo("foot", `${versions(view)}:${isLower}`, () => item(view, true, isLower));
         },
     });
     ctx.AddSlot({
@@ -107,8 +109,8 @@ function foot({ ctx, ui, task, changed, id, order, grows = false, width, version
         render: (/** @type {any} */ view) => {
             const wide = lower();
             changed.Version();
-            if (!wide || shell.isTop()) return null;
-            return view.Memo("foot-low", `${versions(view)}:${wide}`, () => ui.box({ pin: { left: START, bottom: BOTTOM }, w: wide - PADDING, h: HEIGHT }, [item(view, false)].filter(Boolean)));
+            // Something is always here, as the app fades in a slot that had nothing.
+            return ui.box({ w: "full", h: "full" }, [!wide || shell.isTop() ? null : view.Memo("foot-low", `${versions(view)}:${wide}`, () => ui.box({ enter: SUDDEN, exit: "none", pin: { left: START, bottom: BOTTOM }, w: wide - PADDING, h: HEIGHT }, [item(view, false)].filter(Boolean)))].filter(Boolean));
         },
     });
 

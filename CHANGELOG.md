@@ -4,6 +4,10 @@ Each plugin has its own version, the one in its `package.json`. The newest is fi
 
 ## opencode-projects
 
+### 0.6.2 - 2026-12-31
+
+- Fixed: the lower part of the sidebar moved while the terminal opened or closed. It now stays in its place.
+
 ### 0.6.1 - 2026-12-31
 
 - Fixed: **Terminal** in the menu stayed bright while the search or another dialog dimmed the window.
@@ -113,6 +117,10 @@ Each plugin has its own version, the one in its `package.json`. The newest is fi
 
 ## opencode-aws
 
+### 0.1.4 - 2026-12-31
+
+- Fixed: the line at the foot of the sidebar moved while the terminal opened or closed.
+
 ### 0.1.3 - 2026-12-31
 
 - Stays at the bottom of the sidebar beside the terminal of opencode-projects.
@@ -130,6 +138,10 @@ Each plugin has its own version, the one in its `package.json`. The newest is fi
 - First version: AWS accounts with the state of their sessions and the time left, and login through SSO, saml2aws and aws-azure-login.
 
 ## opencode-github-account
+
+### 0.1.9 - 2026-12-31
+
+- Fixed: the line at the foot of the sidebar moved while the terminal opened or closed.
 
 ### 0.1.8 - 2026-12-31
 
@@ -168,6 +180,10 @@ Each plugin has its own version, the one in its `package.json`. The newest is fi
 - First version: the active account with its avatar, and switching between the accounts of GitHub CLI.
 
 ## opencode-agent-updates
+
+### 0.1.7 - 2026-12-31
+
+- Fixed: the line at the foot of the sidebar moved while the terminal opened or closed.
 
 ### 0.1.6 - 2026-12-31
 

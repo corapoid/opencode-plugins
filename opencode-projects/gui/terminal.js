@@ -1,5 +1,7 @@
 const { keyOfChord, CHORDS } = require("./keys.js");
 
+/** The app moves its pages and sidebar for the terminal this long, in seconds. */
+const MOVES = 0.6;
 /** The space around it, as the app has around its pages. */
 const EDGE = 8;
 
@@ -38,7 +40,29 @@ module.exports = ({ ctx, ui, t, changed, folder, ask, shell, side }) => {
     const open = Store.Value("terminal.open", false);
     const height = Store.Value("terminal.height", 280);
     const chosen = Store.Value("terminal.chosen", "");
-    const state = { busy: false, had: false, failed: false, why: "", from: 0, room: 600, wide: 1200 };
+    const state = { busy: false, had: false, failed: false, why: "", from: 0, room: 600, wide: 1200, turn: 0 };
+
+    /**
+     * The app moves its sidebar up as the terminal comes, with all that is at its foot. So that nothing there moves, what
+     * the sidebar holds is drawn over the window before that, and until the app has moved the sidebar back.
+     */
+    const at = { shown: open.Get(), held: open.Get() };
+    function move() {
+        const turn = ++state.turn;
+        const now = open.Get();
+        if (now) at.held = true;
+        else at.shown = false;
+        task.delay(now ? 0.05 : MOVES, () => {
+            if (turn !== state.turn) return;
+            Object.assign(at, { shown: now, held: now });
+            changed.Fire();
+            // Until then the sidebar can't be measured.
+            if (now) task.delay(MOVES, () => {
+                if (turn === state.turn) state.turn = 0;
+            });
+            else state.turn = 0;
+        });
+    }
 
     /** The ones the server has. The app forgets those whose shell ended. */
     const list = () => /** @type {{ id: string, title: string, number: number }[]} */ (Terminal.List(OWNER).filter((/** @type {any} */ item) => !item.hidden));
@@ -49,7 +73,7 @@ module.exports = ({ ctx, ui, t, changed, folder, ask, shell, side }) => {
     let taken = null;
     let told = "";
     function tell() {
-        const now = open.Get() ? { at: "window.bottom", height: tall(), sidebar: side() } : null;
+        const now = at.held ? { at: "window.bottom", height: at.shown ? tall() : 0, sidebar: side() } : null;
         if (JSON.stringify(now) === told) return;
         told = JSON.stringify(now);
         if (taken) taken.Withdraw();
@@ -120,7 +144,8 @@ module.exports = ({ ctx, ui, t, changed, folder, ask, shell, side }) => {
         state.failed = !known && !(await create());
         state.busy = false;
         changed.Fire();
-        if (asked) focus();
+        // Not before it is there.
+        if (asked) task.delay(0.1, focus);
     }
 
     // ---- The keyboard
@@ -178,6 +203,7 @@ module.exports = ({ ctx, ui, t, changed, folder, ask, shell, side }) => {
     function toggle() {
         open.Set(!open.Get());
         state.had = false;
+        move();
         if (open.Get()) task.spawn(() => prepare(true));
         // A page over the window leaves when the chat gets the keyboard.
         else if (!Contracts.List("sidebar.page").length) task.defer(() => Composer.Focus());
@@ -237,7 +263,7 @@ module.exports = ({ ctx, ui, t, changed, folder, ask, shell, side }) => {
         at: "window.bottom",
         render: (/** @type {any} */ view) => {
             changed.Version();
-            if (!open.Get()) return null;
+            if (!at.shown) return null;
             const high = tall();
             const items = list();
             const now = active();
@@ -295,8 +321,11 @@ module.exports = ({ ctx, ui, t, changed, folder, ask, shell, side }) => {
         toggle,
         label,
         isOpen: () => open.Get(),
+        /** What the sidebar holds is drawn over the window. */
+        isHeld: () => at.held,
+        isMoving: () => state.turn > 0,
         /** What it takes from the height of the window. */
-        height: () => (open.Get() ? tall() : 0),
+        height: () => (at.shown ? tall() : 0),
         /** @param {number} wide @param {number} high The window's size. */
         fit: (wide, high) => {
             Object.assign(state, { wide, room: high });
