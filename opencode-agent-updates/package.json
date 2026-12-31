@@ -1,6 +1,6 @@
 {
   "name": "opencode-agent-updates",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Shows the versions of the coding agents on this machine and updates them from OpenCode.",
   "type": "module",
   "license": "MIT",

@@ -4,7 +4,7 @@ Shows the AWS accounts configured on this computer in OpenCode Desktop: which ha
 
 ## Usage
 
-- **The AWS icon** at the bottom of the sidebar, beside the GitHub account, shows the number of active sessions. It turns yellow when one of them ends within 15 minutes.
+- **The AWS icon** at the bottom of the sidebar shows the number of active sessions. It turns yellow when one of them ends within 15 minutes.
 - **Click the icon** to see the accounts with the time left and a **Log in** button.
 - **The arrows beside an active session** log in again before it ends.
 - **Check in AWS** asks AWS whether the sessions really work. Otherwise the plugin only reads files on disk.

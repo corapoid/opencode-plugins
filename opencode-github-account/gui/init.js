@@ -1,12 +1,9 @@
 const plugin = require("@opencode/plugin");
 const ui = require("@opencode/ui");
 const { activeOf, keyOf, sized, detail, fixedBy } = require("./accounts.js");
+const { foot, HEIGHT } = require("./foot.js");
 
 const RPC = "opencode-github-account";
-/** The contract that tells other plugins the account's row is there. */
-const ROW = `${RPC}.row`;
-/** The colors of another plugin's button that is there all the time. One that asks for something to be done has none. @type {Record<string, any>} */
-const TONES = { quiet: "text-faint", warning: "status-warning" };
 
 module.exports = plugin.defineWindow((ctx) => {
     const Server = ctx.GetService("Server");
@@ -16,7 +13,6 @@ module.exports = plugin.defineWindow((ctx) => {
     const Toast = ctx.GetService("Toast");
     const App = ctx.GetService("App");
     const I18n = ctx.GetService("I18n");
-    const Contracts = ctx.GetService("Contracts");
     const changed = ctx.CreateSignal();
 
     /** @param {string} key @param {any} [args] */
@@ -120,75 +116,26 @@ module.exports = plugin.defineWindow((ctx) => {
         Popover.Toggle({ id: "accounts", anchorKey, side, align, gap: 6 });
     };
 
-    // Other plugins may put a button at the end of the account's row: `{ id, label, icon, count?, busy?, tone? }`.
-    // The app lets no plugin run a command of another, so the row tells which button was pressed, and its plugin acts.
-    let offered = "";
-    /** @type {any} */
-    let offer = null;
-    /** @type {any} */
-    let layout = null;
-    /** The row shows only in the sidebar, and only with something in it. */
-    function offerRow() {
-        const now = !titlebar && (state.accounts || state.error) ? "yes" : "";
-        if (now === offered) return;
-        offered = now;
-        if (offer) offer.Withdraw();
-        offer = now && Contracts.Provide(ROW, { at: "sidebar.footer" });
-        // Tells a plugin that fills the sidebar how much is taken.
-        if (layout) layout.Withdraw();
-        layout = now && Contracts.Register("sidebar.layout", { at: "sidebar.footer", height: 32 });
-    }
-    changed.Connect(offerRow);
-    let presses = 0;
-    /** @param {string} id */
-    function press(id) {
-        offer = Contracts.Provide(ROW, { at: "sidebar.footer", pressed: { id, count: ++presses } });
-    }
+    /** Without GitHub CLI there is nothing to show, but without an account there is something to do. */
+    const isShown = () => Boolean(state.accounts || state.error);
 
-    /** @param {any} view @param {any} item @param {number} index */
-    const guest = (view, item, index) =>
-        ui.row({
-            key: `guest-${item.id || index}`, h: 32, minW: 32, px: 8, gap: 5, align: "center", justify: "center", radius: 6, role: "button", label: item.label, help: item.label,
-            hover: "surface-hover", press: "surface-press", onPress: view.Handler(() => press(item.id)),
-        }, [
-            item.busy ? ui.loader({ size: 14 }) : ui.icon(item.icon, { size: item.size || 16, color: TONES[item.tone] || "text-interactive" }),
-            item.count && !item.busy ? ui.text(String(item.count), { size: 12, weight: "medium", color: TONES[item.tone] || "text-interactive" }) : null,
-        ].filter(Boolean));
-
-    // The account with its name, where the app's own sidebar ends.
-    ctx.AddSlot({
-        id: "account",
-        at: "sidebar.footer",
-        render: (view) => {
-            sidebarSeen = true;
-            if (titlebar) task.defer(leaveTitlebar);
-            // Always in the same order, however their plugins started.
-            const buttons = [...Contracts.List(`${ROW}.buttons`)].sort((a, b) => String(a.id).localeCompare(String(b.id)));
-            return view.Memo("account", `${changed.Version()}:${pictures()}:${JSON.stringify(buttons)}`, () => {
-                const account = activeOf(state.accounts || []);
-                // Without GitHub CLI there is nothing to show, but without an account there is something to do.
-                if (!account && !state.accounts && !state.error) return null;
-                // The app gives a slot's outermost element a key of its own, and the menu needs this one to open beside.
-                return ui.row({ w: "full", gap: 4, align: "center" }, [ui.row({
-                    key: "github-account", grow: 1, minW: 0, h: 32, px: 8, gap: 8, align: "center", radius: 6, role: "button", hoverGroup: true, hover: "surface-hover", press: "surface-press",
-                    label: account ? t("button.label", { login: account.login }) : t("title"), onPress: view.Handler(() => toggle("github-account", "top", "start")),
-                }, [
-                    account ? avatar(account, 20) : ui.icon("opencode-github-account:github", { size: 16, color: "text-faint" }),
-                    ui.text(account ? account.login : t("button.none"), { color: "text-faint", hoverGroupColor: "text-chrome", truncate: true, grow: 1 }),
-                    account && !account.ok ? ui.badge({ text: t("account.expired.short"), variant: "warning" }) : null,
-                ].filter(Boolean)), ...buttons.map((item, index) => guest(view, item, index))]);
-            });
+    foot({
+        ctx, ui, task, changed, id: RPC, order: 10, grows: true,
+        // The account takes the room that is left, so this only says that it is there.
+        width: () => (isShown() ? 60 : 0),
+        version: pictures,
+        draw: (view) => {
+            const account = activeOf(state.accounts || []);
+            return ui.row({
+                key: "github-account", grow: 1, minW: 0, h: HEIGHT, px: 8, gap: 8, align: "center", radius: 6, role: "button", hoverGroup: true, hover: "surface-hover", press: "surface-press",
+                label: account ? t("button.label", { login: account.login }) : t("title"), onPress: view.Handler(() => toggle("github-account", "top", "start")),
+            }, [
+                account ? avatar(account, 20) : ui.icon("opencode-github-account:github", { size: 16, color: "text-faint" }),
+                ui.text(account ? account.login : t("button.none"), { color: "text-faint", hoverGroupColor: "text-chrome", truncate: true, grow: 1 }),
+                account && !account.ok ? ui.badge({ text: t("account.expired.short"), variant: "warning" }) : null,
+            ].filter(Boolean));
         },
-    });
-
-    // Beside top tabs there is no sidebar, so the picture goes into the titlebar. Only then: its mere presence makes the
-    // app give the titlebar a row of its own.
-    let sidebarSeen = false;
-    /** @type {any} */
-    let titlebar = null;
-
-    function addToTitlebar() {
-        titlebar = ctx.AddSlot({
+        titlebar: () => ctx.AddSlot({
             id: "avatar",
             at: "titlebar.end",
             render: (view) =>
@@ -200,27 +147,8 @@ module.exports = plugin.defineWindow((ctx) => {
                         label: t("button.label", { login: account.login }), help: account.login, onPress: view.Handler(() => toggle("github-avatar", "bottom", "end")),
                     }, [avatar(account, 20)])]);
                 }),
-        });
-    }
-
-    function leaveTitlebar() {
-        if (titlebar) titlebar.Withdraw();
-        titlebar = null;
-        offerRow();
-    }
-
-    /** The app doesn't say where its tabs are, but it draws the sidebar's slot only while the sidebar shows. */
-    async function place() {
-        // Settings hide the sidebar in either layout.
-        if (App.Route().kind === "settings") return;
-        sidebarSeen = false;
-        changed.Fire();
-        await task.wait(0.5);
-        if (!sidebarSeen && !titlebar && App.Route().kind !== "settings") {
-            addToTitlebar();
-            offerRow();
-        }
-    }
+        }),
+    });
 
     ctx.AddCommand({
         id: "switch",
@@ -249,7 +177,5 @@ module.exports = plugin.defineWindow((ctx) => {
     App.VisibilityChanged.Connect((visible) => {
         if (visible) refresh();
     });
-    App.RouteChanged.Connect(() => task.spawn(place));
     refresh();
-    task.spawn(place);
 });

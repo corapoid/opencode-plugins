@@ -1,5 +1,6 @@
 const plugin = require("@opencode/plugin");
 const ui = require("@opencode/ui");
+const { foot, widthOf, HEIGHT } = require("./foot.js");
 
 const RPC = "opencode-agent-updates";
 const PAGE = "agents";
@@ -16,7 +17,6 @@ module.exports = plugin.defineWindow((ctx) => {
     const System = ctx.GetService("System");
     const Toast = ctx.GetService("Toast");
     const I18n = ctx.GetService("I18n");
-    const Contracts = ctx.GetService("Contracts");
     const changed = ctx.CreateSignal();
 
     /** @param {string} key @param {any} [args] */
@@ -168,40 +168,35 @@ module.exports = plugin.defineWindow((ctx) => {
         return count || running ? { label: running ? t("item.running") : t("item.count", { count }), icon: ICON, busy: running, count } : null;
     }
 
-    // The GitHub account's row at the foot of the sidebar has room for the button. Without that plugin the app places it.
-    const row = Contracts.Use("opencode-github-account.row");
-    /** @type {any} */
-    let guest = null;
-    let shown = "";
-    function visit() {
-        const now = row.Get() ? button() : null;
-        const next = JSON.stringify(now);
-        if (next === shown) return;
-        shown = next;
-        if (guest) guest.Withdraw();
-        guest = now && Contracts.Register("opencode-github-account.row.buttons", { ...now, id: RPC });
-    }
-    changed.Connect(visit);
-    let handled = (row.Get() || {}).pressed?.count || 0;
-    row.Changed.Connect(() => {
-        changed.Fire();
-        const { pressed } = row.Get() || {};
-        // The count starts anew when the other plugin does.
-        if (!pressed) handled = 0;
-        else if (pressed.count !== handled) {
-            handled = pressed.count;
-            if (pressed.id === RPC) Layout.OpenSettings(PAGE);
-        }
-    });
+    const open = () => Layout.OpenSettings(PAGE);
 
-    ctx.AddTitlebarItem({
-        id: "updates",
-        show: () => {
-            changed.Version();
-            row.Generation();
-            return row.Get() ? null : button();
+    foot({
+        ctx, ui, task, changed, id: RPC, order: 20,
+        width: () => {
+            const item = button();
+            return item ? widthOf({ size: 16, count: item.count }) : 0;
         },
-        run: () => Layout.OpenSettings(PAGE),
+        version: () => JSON.stringify(button()),
+        draw: (view) => {
+            const item = /** @type {any} */ (button());
+            const color = "text-interactive";
+            return ui.row({
+                key: "agent-updates", w: "full", h: HEIGHT, gap: 5, center: true, radius: 6, role: "button", label: item.label, help: item.label,
+                hover: "surface-hover", press: "surface-press", onPress: view.Handler(open),
+            }, [
+                item.busy ? ui.loader({ size: 14 }) : ui.icon(ICON, { size: 16, color }),
+                item.count && !item.busy ? ui.text(String(item.count), { size: 12, weight: "medium", color }) : null,
+            ].filter(Boolean));
+        },
+        titlebar: () => ctx.AddTitlebarItem({
+            id: "updates",
+            alwaysInTitlebar: true,
+            show: () => {
+                changed.Version();
+                return button();
+            },
+            run: open,
+        }),
     });
 
     ctx.AddCommand({

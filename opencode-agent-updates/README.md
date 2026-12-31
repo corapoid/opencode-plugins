@@ -6,7 +6,7 @@ Shows the versions of the coding agents installed on the computer in OpenCode De
 
 - **Settings › Agent versions** (or **Agent versions** in the palette, `⌘⇧P`): the agents, their versions and the newest available ones.
 - **Update** beside an agent, or **Update all**. You see the exact commands and confirm them before they run.
-- When there are updates, an icon with their number appears and opens this page. With the `opencode-github-account` plugin it is in the GitHub account's row, otherwise at the bottom of the sidebar.
+- When there are updates, an icon with their number appears and opens this page. It is at the bottom of the sidebar, or in the top right corner when the sidebar isn't visible.
 
 Versions are checked after the start and every 6 hours. **Check now** does it at once. After a failed check the plugin tries again sooner.
 

@@ -6,7 +6,6 @@ Shows the avatar of the active GitHub account in OpenCode Desktop and switches b
 
 - The avatar and login are at the bottom of the sidebar. When the sidebar isn't visible (tabs at the top, or the menu collapsed), the avatar is in the top right corner.
 - Click it and pick an account. **GitHub: Switch account** in the palette (`⌘⇧P`) does the same.
-- Other plugins can have icons in the same row, such as `opencode-agent-updates` and `opencode-aws`.
 - A change made in the terminal (`gh auth switch`) appears in the app after about 2 seconds.
 - Add a new account in the terminal with `gh auth login`.
 

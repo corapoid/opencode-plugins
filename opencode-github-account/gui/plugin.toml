@@ -1,7 +1,7 @@
 #:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
 id = "opencode-github-account"
 name = "GitHub account"
-version = "0.1.6"
+version = "0.1.7"
 contract = "1.22"
 entry = "init.js"
 description = "The active GitHub account with its avatar, and a menu to switch to another one"

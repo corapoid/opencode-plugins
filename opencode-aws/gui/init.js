@@ -1,14 +1,13 @@
 const plugin = require("@opencode/plugin");
 const ui = require("@opencode/ui");
 const { isActive, isEnding, isStale, isBusy, units, summary } = require("./model.js");
+const { foot, widthOf, HEIGHT } = require("./foot.js");
 
 const RPC = "opencode-aws";
 const PAGE = "accounts";
 const ICON = "opencode-aws:brand-aws";
 /** The mark is wide, so it needs more room than a square one to be read. */
 const MARK = 22;
-/** The contract of the GitHub account's row at the foot of the sidebar, which has room for buttons. */
-const ROW = "opencode-github-account.row";
 /** The files are read again this often, in seconds: a login in a terminal counts too. */
 const EVERY = 30;
 const WIDTH = 440;
@@ -26,7 +25,6 @@ module.exports = plugin.defineWindow((ctx) => {
     const Toast = ctx.GetService("Toast");
     const App = ctx.GetService("App");
     const I18n = ctx.GetService("I18n");
-    const Contracts = ctx.GetService("Contracts");
     const changed = ctx.CreateSignal();
 
     /** @param {string} key @param {any} [args] */
@@ -237,52 +235,45 @@ module.exports = plugin.defineWindow((ctx) => {
         renderActions: (view) => (changed.Version(), checkButton(view)),
     });
 
+    /** What the icon says, once there are accounts. */
     function button() {
         if (!state.accounts || !state.accounts.length) return null;
         const { active, ending, busy } = summary(state.accounts, System.Now());
-        return { label: t(ending ? "item.ending" : "item.active", { count: active }), icon: ICON, size: MARK, busy, count: active };
+        return { label: t(ending ? "item.ending" : "item.active", { count: active }), icon: ICON, busy, count: active, ending };
     }
-
-    // The GitHub account's row at the foot of the sidebar has room for the button. Without that plugin the app places it.
-    const place = Contracts.Use(ROW);
-    /** @type {any} */
-    let guest = null;
-    let shown = "";
-    function visit() {
-        const now = place.Get() ? button() : null;
-        const ending = Boolean(now) && summary(state.accounts || [], System.Now()).ending;
-        const next = JSON.stringify([now, ending]);
-        if (next === shown) return;
-        shown = next;
-        if (guest) guest.Withdraw();
-        guest = now && Contracts.Register(`${ROW}.buttons`, { ...now, id: RPC, tone: ending ? "warning" : "quiet" });
-    }
-    changed.Connect(visit);
 
     function toggle() {
         if (!Popover.IsOpen("accounts")) task.spawn(() => load());
-        Popover.Toggle({ id: "accounts", anchorKey: `guest-${RPC}`, side: "top", align: "start", gap: 6 });
+        Popover.Toggle({ id: "accounts", anchorKey: "aws-accounts", side: "top", align: "start", gap: 6 });
     }
-    let handled = (place.Get() || {}).pressed?.count || 0;
-    place.Changed.Connect(() => {
-        changed.Fire();
-        const { pressed } = place.Get() || {};
-        // The count starts anew when the other plugin does.
-        if (!pressed) handled = 0;
-        else if (pressed.count !== handled) {
-            handled = pressed.count;
-            if (pressed.id === RPC) toggle();
-        }
-    });
 
-    ctx.AddTitlebarItem({
-        id: "accounts",
-        show: () => {
-            changed.Version();
-            place.Generation();
-            return place.Get() ? null : button();
+    foot({
+        ctx, ui, task, changed, id: RPC, order: 30,
+        width: () => {
+            const item = button();
+            return item ? widthOf({ size: MARK, count: item.count }) : 0;
         },
-        run: () => Layout.OpenSettings(PAGE),
+        version: () => JSON.stringify(button()),
+        draw: (view) => {
+            const item = /** @type {any} */ (button());
+            const color = item.ending ? "status-warning" : "text-faint";
+            return ui.row({
+                key: "aws-accounts", w: "full", h: HEIGHT, gap: 5, center: true, radius: 6, role: "button", label: item.label, help: item.label,
+                hover: "surface-hover", press: "surface-press", onPress: view.Handler(toggle),
+            }, [
+                item.busy ? ui.loader({ size: 14 }) : ui.icon(ICON, { size: MARK, color }),
+                item.count && !item.busy ? ui.text(String(item.count), { size: 12, weight: "medium", color }) : null,
+            ].filter(Boolean));
+        },
+        titlebar: () => ctx.AddTitlebarItem({
+            id: "accounts",
+            alwaysInTitlebar: true,
+            show: () => {
+                changed.Version();
+                return button();
+            },
+            run: () => Layout.OpenSettings(PAGE),
+        }),
     });
 
     ctx.AddCommand({ id: "open", title: t("page.title"), description: t("page.description"), run: () => Layout.OpenSettings(PAGE) });

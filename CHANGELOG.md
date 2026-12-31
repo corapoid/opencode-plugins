@@ -37,6 +37,10 @@ Each plugin has its own version, the one in its `package.json`. The newest is fi
 
 ## opencode-orchestrator
 
+### 0.2.5 - 2026-12-31
+
+- Marked as experimental.
+
 ### 0.2.4 - 2026-12-31
 
 - The board leaves room for the window's terminal.
@@ -86,6 +90,10 @@ Each plugin has its own version, the one in its `package.json`. The newest is fi
 
 ## opencode-aws
 
+### 0.1.2 - 2026-12-31
+
+- The icon is the plugin's own and no longer needs `opencode-github-account` for its place at the bottom of the sidebar. A click opens the list of accounts there in every case.
+
 ### 0.1.1 - 2026-12-31
 
 - The official AWS mark in place of a thin drawing, larger in the sidebar.
@@ -95,6 +103,10 @@ Each plugin has its own version, the one in its `package.json`. The newest is fi
 - First version: AWS accounts with the state of their sessions and the time left, and login through SSO, saml2aws and aws-azure-login.
 
 ## opencode-github-account
+
+### 0.1.7 - 2026-12-31
+
+- Shows only the GitHub account. The icons of `opencode-aws` and `opencode-agent-updates` are now drawn by those plugins, so update all three together.
 
 ### 0.1.6 - 2026-12-31
 
@@ -125,6 +137,10 @@ Each plugin has its own version, the one in its `package.json`. The newest is fi
 - First version: the active account with its avatar, and switching between the accounts of GitHub CLI.
 
 ## opencode-agent-updates
+
+### 0.1.5 - 2026-12-31
+
+- The icon is the plugin's own and no longer needs `opencode-github-account` for its place at the bottom of the sidebar.
 
 ### 0.1.4 - 2026-12-31
 

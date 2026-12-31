@@ -1,5 +1,8 @@
 # opencode-orchestrator
 
+> [!WARNING]
+> **Experimental.** This plugin starts agents that change code, push branches and open pull requests on their own. Its behavior, options and saved data may change between versions. Try it on a repository where that is fine.
+
 An agent orchestrator for [OpenCode](https://github.com/anomalyco/opencode), modelled on [agent-orchestrator](https://github.com/OrchestratorInc/agent-orchestrator). You give it a goal, and it splits the goal into tasks and starts workers. Each works in a separate git worktree, on its own branch, and ends with a pull request.
 
 ## What it does
