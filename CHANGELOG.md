@@ -1,0 +1,163 @@
+# Changelog
+
+Each plugin has its own version, the one in its `package.json`. The newest is first. This repository starts with the versions of 2026-12-31. Earlier ones are listed for the history, but were not published.
+
+## opencode-projects
+
+### 0.5.0 - 2026-12-31
+
+- One terminal for the whole window, the same in every project and on every screen. Its shell keeps running when the panel is hidden, the project changes or the app restarts.
+- Shortcut ⇧⌘J for the terminal, several terminals at once, and a height you can drag.
+- The right panel stays closed once you close it, also after a restart.
+
+### 0.4.0 - 2026-12-31
+
+- **Terminal** in the menu in place of **Home**, and a terminal button in the session's header.
+
+### 0.3.0 - 2026-12-31
+
+- **New session** at the top of the menu always starts without a project and without the right panel. Such chats are listed under **No project**.
+- New look of the list: icons with colors, collapsing sections, pinned projects on top, and a menu for each project.
+- Project settings with pages: General, Repositories and Advanced.
+- Projects with the same name also show their parent folder.
+
+### 0.2.0 - 2026-12-31
+
+- A project can have several repositories, added in its settings or by the agent from the chat.
+- Instructions for agents, which every session of the project gets.
+
+### 0.1.1 - 2026-12-31
+
+- Fixed: the plugin didn't start when installed, as it used a service only built-in plugins may use.
+- Fixed: the list could cover the GitHub account's row when the app showed its update button.
+
+### 0.1.0 - 2026-12-31
+
+- First version: a list of projects in the sidebar, and a panel with the project's sessions and the session's artifacts.
+
+## opencode-orchestrator
+
+### 0.2.4 - 2026-12-31
+
+- The board leaves room for the window's terminal.
+
+### 0.2.3 - 2026-12-31
+
+- Opening the board closes other plugins' pages, such as Plugins.
+
+### 0.2.2 - 2026-12-31
+
+- The menu item leaves room for the project list of `opencode-projects`.
+
+### 0.2.1 - 2026-12-31
+
+- The board opens beside the sidebar, like Automations, instead of over the whole window.
+
+### 0.2.0 - 2026-12-31
+
+- A kanban board with the columns Building, Validating, In review, Ready and Done.
+- A list of tasks from the project's GitHub issues.
+- An agent and a model for each step, set separately in every project.
+- English and Polish.
+
+### 0.1.1 - 2026-12-31
+
+- **Orchestrator** in the sidebar, below Automations. The panel used to be called Fleet.
+
+### 0.1.0 - 2026-12-30
+
+- First version: an orchestrator, workers in git worktrees, a reviewer, and PRs followed through CI and review to the merge.
+
+## opencode-plugins
+
+### 0.1.2 - 2026-12-31
+
+- Fixed: a plugin listed outside the main configuration file, for example in `~/.opencode/opencode.json`, couldn't be turned off. It is now turned off and removed in the file that lists it.
+- Plugins from a project's configuration can be turned off and removed. The page asks before it switches one.
+- No switch for plugins that are in no file.
+
+### 0.1.1 - 2026-12-31
+
+- The page leaves room for the window's terminal.
+
+### 0.1.0 - 2026-12-31
+
+- First version: a page with plugins, connectors and skills, with search, switches, removal and adding from a link, npm, an archive or a folder.
+
+## opencode-aws
+
+### 0.1.1 - 2026-12-31
+
+- The official AWS mark in place of a thin drawing, larger in the sidebar.
+
+### 0.1.0 - 2026-12-31
+
+- First version: AWS accounts with the state of their sessions and the time left, and login through SSO, saml2aws and aws-azure-login.
+
+## opencode-github-account
+
+### 0.1.6 - 2026-12-31
+
+- Buttons of other plugins can set the size of their icon.
+
+### 0.1.5 - 2026-12-31
+
+- Several plugins can have a button in the account's row, with a color of its own.
+
+### 0.1.4 - 2026-12-31
+
+- A name, description and icon for the Plugins page.
+
+### 0.1.3 - 2026-12-31
+
+- Fixed: clicking the agent updates icon did nothing.
+
+### 0.1.2 - 2026-12-31
+
+- Room in the account's row for the icon of `opencode-agent-updates`.
+
+### 0.1.1 - 2026-12-31
+
+- The message about a switched account goes away after 3 seconds.
+
+### 0.1.0 - 2026-12-31
+
+- First version: the active account with its avatar, and switching between the accounts of GitHub CLI.
+
+## opencode-agent-updates
+
+### 0.1.4 - 2026-12-31
+
+- A name, description and icon for the Plugins page.
+
+### 0.1.3 - 2026-12-31
+
+- Fixed: after an update of the plugin, a running server kept the results of the old version.
+
+### 0.1.2 - 2026-12-31
+
+- Fixed: clicking the icon in the GitHub account's row did nothing.
+
+### 0.1.1 - 2026-12-31
+
+- Logos before the names of the agents.
+- The icon is in the GitHub account's row.
+- Fixed: Codex had no version when macOS took long to check it on its first run.
+
+### 0.1.0 - 2026-12-31
+
+- First version: installed and newest versions of ten agents, and updates after you confirm the commands.
+
+## opencode-usage
+
+### 0.1.2 - 2026-12-31
+
+- A name, description and icon for the Plugins page.
+
+### 0.1.1 - 2026-12-31
+
+- Fixed: with a newer Codex the plugin said that Codex wasn't signed in.
+
+### 0.1.0 - 2026-12-31
+
+- First version: a ring with the limit of the chat's model, its details, and a tab with all providers.

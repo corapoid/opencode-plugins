@@ -1,53 +1,53 @@
 # opencode-plugins
 
-Strona **Wtyczki** w menu bocznym OpenCode Desktop: wszystkie wtyczki, konektory (MCP) i umiejętności w jednym miejscu, z wyszukiwarką, przełącznikami i dodawaniem nowych.
+A **Plugins** page in the sidebar of OpenCode Desktop: all plugins, connectors (MCP) and skills in one place, with search, switches and a way to add new ones.
 
-## Użycie
+## Usage
 
-- **Przełącznik** włącza i wyłącza pozycję od razu.
-- **Kliknij wiersz**, żeby zobaczyć szczegóły: wersję, źródło, identyfikator i treść błędu.
-- **`⋯` w wierszu**: aktualizacja, folder w Finderze, strona wtyczki, usunięcie.
-- **`⋯` u góry**: sprawdzenie aktualizacji, folder wtyczek i plik konfiguracji.
+- **The switch** turns an item on or off at once.
+- **Click a row** to see the details: version, source, identifier and the text of an error.
+- **`⋯` in a row**: update, show in Finder, open the plugin's page, remove.
+- **`⋯` at the top**: check for updates, the plugins folder and the configuration file.
 
-## Dodawanie
+## Adding
 
-**Dodaj** pozwala wskazać:
+**Add** accepts:
 
-| Źródło | Przykład |
+| Source | Example |
 |---|---|
-| repozytorium | `https://github.com/nazwa/repo`, `nazwa/repo`, `git@serwer:zespol/repo.git` |
-| folder w repozytorium | `https://github.com/nazwa/repo/tree/main/packages/wtyczka` |
-| pakiet npm | `@nazwa/wtyczka` |
-| paczka | plik `zip`, `tgz` lub `tar`, także z linku |
-| folder | dowolny folder na tym komputerze |
+| a repository | `https://github.com/name/repo`, `name/repo`, `git@server:team/repo.git` |
+| a folder in a repository | `https://github.com/name/repo/tree/main/packages/plugin` |
+| an npm package | `@name/plugin` |
+| an archive | a `zip`, `tgz` or `tar` file, also from a link |
+| a folder | any folder on this computer |
 
-Najpierw zobaczysz, co jest w środku: nazwę, wersję, autora, co wtyczka robi i jakie pakiety zainstaluje. Do tego momentu nic się nie uruchamia ani nie instaluje.
+First you see what is inside: the name, version, author, what the plugin does and which packages it installs. Until then nothing runs and nothing is installed.
 
-- **Wtyczka z repozytorium lub npm** trafia do konfiguracji, a OpenCode sam ją instaluje i informuje o nowych wersjach.
-- **Wtyczka z paczki, folderu lub podfolderu repozytorium** jest kopiowana do `~/.config/opencode/plugins/`. Nowszą wersję trzeba dodać ponownie, zastąpi starą.
-- **Umiejętności** (foldery z `SKILL.md`, także z wtyczek Claude Code) są kopiowane do `~/.config/opencode/skills/`. Wybierasz, które. Poleceń, agentów i hooków z wtyczek Claude Code OpenCode nie użyje.
+- **A plugin from a repository or npm** goes into the configuration, and OpenCode installs it and tells you about new versions.
+- **A plugin from an archive, a folder or a subfolder of a repository** is copied to `~/.config/opencode/plugins/`. Add a newer version again, and it replaces the old one.
+- **Skills** (folders with a `SKILL.md`, also from Claude Code plugins) are copied to `~/.config/opencode/skills/`. You choose which. OpenCode doesn't use the commands, agents and hooks of Claude Code plugins.
 
-Wtyczka uruchamia kod z Twoimi uprawnieniami, więc dodawaj tylko te, którym ufasz.
+A plugin runs code with your permissions, so add only those you trust.
 
-## Usuwanie
+## Removing
 
-Usunięte i zastąpione pliki trafiają do `~/.local/share/opencode/plugins-removed/`, skąd można je przywrócić. Wtyczka z repozytorium lub npm znika z konfiguracji.
+Removed and replaced files go to `~/.local/share/opencode/plugins-removed/`, from where you can bring them back. A plugin from a repository or npm leaves the configuration.
 
-## Ograniczenia
+## Limitations
 
-- Linki z hasłem lub tokenem są odrzucane. Prywatne repozytoria działają, jeśli git na tym komputerze ma do nich dostęp.
-- Repozytorium z samymi źródłami, bez zbudowanego kodu, nie da się dodać z linku. Zwykle działa jego pakiet npm.
-- Pakiety, których wtyczka potrzebuje, instalują się bez własnych skryptów. Nieliczne mogą przez to nie działać.
-- Wtyczki dodane przez program, który uruchamia OpenCode, widać na liście bez przełącznika, bo nie ma ich w żadnym pliku.
-- Strona **Rozszerzenia** w ustawieniach OpenCode zostaje, bo wtyczka nie może jej zastąpić.
+- Links with a password or a token are refused. Private repositories work if git on this computer has access to them.
+- A repository with only the sources, without built code, can't be added from a link. Its npm package usually works.
+- The packages a plugin needs are installed without running their scripts. A few may not work because of that.
+- Plugins added by a program that starts OpenCode are listed without a switch, as they are in no file.
+- The **Extensions** page in OpenCode's settings stays, as a plugin can't replace it.
 
-## Co zmienia na dysku
+## What it changes on disk
 
-Plik `~/.config/opencode/opencode.json` (lub `.jsonc`): listę `plugins`, włączenie konektorów w `mcp` i reguły umiejętności w `permissions`. Wtyczkę wpisaną w innym pliku, np. `~/.opencode/opencode.json` albo w konfiguracji projektu, wyłącza i usuwa właśnie w nim, bo tylko tam ma to skutek. Przed wyłączeniem wtyczki projektu strona pyta o zgodę. Reszta pliku i komentarze zostają bez zmian. Jeśli pliku nie da się odczytać, nic się nie zmienia.
+The file `~/.config/opencode/opencode.json` (or `.jsonc`): the `plugins` list, whether connectors in `mcp` are on, and the rules for skills in `permissions`. A plugin listed in another file, such as `~/.opencode/opencode.json` or a project's configuration, is turned off and removed in that file, as it has no effect elsewhere. Before a project's plugin is switched, the page asks you. The rest of the file and its comments stay as they were. If the file can't be read, nothing changes.
 
-## Własna wtyczka na liście
+## Your own plugin on the list
 
-Nazwę, opis i ikonę strona bierze z `package.json`:
+The page takes the name, description and icon from `package.json`:
 
 ```json
 {
@@ -60,15 +60,16 @@ Nazwę, opis i ikonę strona bierze z `package.json`:
 }
 ```
 
-## Instalacja
+## Installation
 
-Potrzebny jest opencode 2.6.7 lub nowszy. Skopiuj `package.json`, `README.md`, `src` i `gui` do `~/.config/opencode/plugins/opencode-plugins/`.
+Requires OpenCode 2.6.7 or newer. Copy `package.json`, `README.md`, `src` and `gui` to `~/.config/opencode/plugins/opencode-plugins/`.
 
-Ikony pochodzą z [Tabler Icons](https://tabler.io/icons) (MIT), a edytor konfiguracji z [jsonc-parser](https://github.com/microsoft/node-jsonc-parser) (MIT).
+The icons come from [Tabler Icons](https://tabler.io/icons) (MIT), and the configuration editor from [jsonc-parser](https://github.com/microsoft/node-jsonc-parser) (MIT).
 
-## Rozwój
+## Development
 
 ```sh
+bun install
 bun run typecheck
 bun test
 ```

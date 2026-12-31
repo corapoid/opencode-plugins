@@ -1,89 +1,90 @@
 # opencode-projects
 
-Porządkuje projekty w menu bocznym OpenCode Desktop. Kliknięcie projektu otwiera czat, a obok niego sesje projektu i wszystko, co utworzyła otwarta sesja. Projekt może mieć wiele repozytoriów i własne instrukcje dla agentów.
+Brings order to the projects in the sidebar of OpenCode Desktop. Clicking a project opens its chat, and beside it the project's sessions and everything the open session made. A project can have several repositories and its own instructions for agents.
 
-## Użycie
+## Usage
 
-- **Nowa sesja** na samej górze menu (także `⌘T`) zawsze zaczyna rozmowę bez projektu i bez panelu po prawej. Projekt możesz wybrać pod polem czatu.
-- **Terminal** stoi w menu w miejscu **Strony głównej**. To jeden terminal całego okna, na dole, taki sam w każdym projekcie i na każdym ekranie. Szczegóły są niżej.
-- **Prawy panel** zostaje taki, jak go zostawisz. Gdy go zamkniesz, kolejne projekty i sesje otwierają się bez niego, także po ponownym uruchomieniu aplikacji. Wraca przyciskiem w prawym górnym rogu.
-- **Stronę główną** otworzysz z palety (`⌘⇧P`). Aplikacja nie pozwala wtyczkom usuwać swoich pozycji, więc wiersz jest zakryty.
-- **Projekty** zastępują listę sesji aplikacji. Najwyżej są te, w których ostatnio coś się działo. Nagłówki sekcji się zwijają.
-- **Kliknij projekt**: po lewej otwiera się jego ostatnia sesja, po prawej panel **Projekt**.
-- **Najedź na projekt**: `+` zaczyna w nim nową sesję, a `⋯` otwiera menu: otwórz w edytorze, przypnij, zmień nazwę, ustawienia, ukryj.
-- **Przypięte** są osobno, u góry. Kolejność zmienisz z menu projektu.
-- **Bez projektu** zbiera rozmowy bez projektu. Pojawia się po pierwszej z nich.
-- Kółko przy projekcie znaczy, że agent pracuje, żółta kropka, że czeka na Ciebie, a czerwona, że sesja skończyła się błędem.
-- Dwa projekty o tej samej nazwie mają obok nazwę folderu, w którym leżą.
-- Panel otworzysz też przez **Projekt: sesje i artefakty** w palecie (`⌘⇧P`).
+- **New session** at the very top of the menu (also `⌘T`) always starts a chat without a project and without the panel on the right. You can pick a project under the message box.
+- **Terminal** stands in the menu in place of **Home**. It is one terminal for the whole window, at the bottom, the same in every project and on every screen. See below.
+- **The right panel** stays the way you leave it. Once you close it, other projects and sessions open without it, also after the app restarts. The button in the top right corner brings it back.
+- **Home** opens from the palette (`⌘⇧P`). The app doesn't let plugins remove its own items, so the row is covered.
+- **Projects** replace the app's session list. The most recently active ones come first. Section headers collapse.
+- **Click a project**: its last session opens on the left, the **Project** panel on the right.
+- **Hover over a project**: `+` starts a new session in it, and `⋯` opens a menu: open in an editor, pin, rename, settings, hide.
+- **Pinned** projects are listed separately at the top. Change their order from the project's menu.
+- **No project** collects the chats without a project. It appears after the first one.
+- A spinner beside a project means an agent is working, a yellow dot that it waits for you, and a red one that the session ended with an error.
+- Two projects with the same name also show the name of the folder they are in.
+- **Project: sessions and artifacts** in the palette (`⌘⇧P`) opens the panel too.
 
-W `⋯` obok nagłówka **Projekty** włączysz z powrotem listę sesji aplikacji i pokażesz ukryte projekty. Ukrycie niczego nie usuwa.
+The `⋯` beside the **Projects** header brings back the app's session list and shows hidden projects. Hiding deletes nothing.
 
 ## Terminal
 
-- Pokazuje i ukrywa go **Terminal** w menu, taka sama ikona w nagłówku sesji i skrót ⇧⌘J. Skrót zmienisz w ustawieniach skrótów.
-- Ukrycie i przełączenie projektu niczego nie przerywa: powłoka i jej programy działają dalej.
-- `+` otwiera kolejny terminal w folderze projektu z ekranu. Już otwarte zostają w swoich folderach.
-- `×` albo `exit` kończy powłokę. Po ostatniej panel znika.
-- Wysokość zmienisz, przeciągając górną krawędź.
-- Zaznaczony tekst kopiuje menu pod prawym przyciskiem myszy. ⌘C tego nie robi, bo aplikacja nie mówi wtyczkom, co jest zaznaczone.
-- ⌃\` nadal otwiera osobny terminal sesji, wbudowany w aplikację.
+- **Terminal** in the menu, the same icon in the session's header and ⇧⌘J show and hide it. You can change the shortcut in the app's shortcut settings.
+- Hiding it or switching projects interrupts nothing: the shell and its programs keep running.
+- `+` opens another terminal in the folder of the project on screen. Those already open stay in their folders.
+- `×` or `exit` ends the shell. The panel goes away after the last one.
+- Drag the top edge to change the height.
+- The right-click menu copies the selected text. ⌘C doesn't, as the app doesn't tell plugins what is selected.
+- ⌃\` still opens the session's own terminal, which is built into the app.
 
-## Ustawienia projektu
+## Project settings
 
-Otworzysz je z `⋯` przy projekcie albo ikoną suwaków w panelu **Projekt**.
+Open them from `⋯` beside a project or with the sliders icon in the **Project** panel.
 
-- **Ogólne**: nazwa, ikona i kolor, instrukcje dla agentów, przypięcie i ukrycie. Zapisuje się samo.
-- **Repozytoria**: lista repozytoriów projektu.
-- **Zaawansowane**: folder projektu.
+- **General**: name, icon and color, instructions for agents, pinning and hiding. Saved automatically.
+- **Repositories**: the project's repositories.
+- **Advanced**: the project's folder.
 
-## Repozytoria i instrukcje projektu
+## Repositories and instructions
 
-- **Instrukcje dla agentów** działają jak nadrzędny `AGENTS.md`: dostaje je każda sesja projektu, także w podfolderach, worktree i podagentach. Są zapisane w opencode, a nie w żadnym repozytorium.
-- **Repozytoria**: podaj folder albo adres git. Każde może mieć krótki opis, który czytają też agenci.
-- **Z czatu**: napisz np. „dodaj do projektu repo ~/kod/api” albo „usuń api z projektu”. Lista zmieni się dla tej sesji i wszystkich następnych.
+- **Instructions for agents** work like a master `AGENTS.md`: every session of the project gets them, also in subfolders, worktrees and subagents. They are stored in OpenCode, not in any repository.
+- **Repositories**: give a folder or a git address. Each can have a short description, which agents read too.
+- **From the chat**: write, for example, "add the repo ~/code/api to the project" or "take api off the project". The list changes for this session and all later ones.
 
-Agent widzi przy każdym zapytaniu listę repozytoriów z folderami i opisami. Jeśli repozytorium ma `AGENTS.md` lub `CLAUDE.md`, dostaje też polecenie, żeby przeczytać go przed pracą. W czacie wskażesz repozytorium przez `@nazwa`.
+With every request the agent sees the list of repositories with their folders and descriptions. If a repository has an `AGENTS.md` or `CLAUDE.md`, the agent is also told to read it before working there. In the chat, point to a repository with `@name`.
 
-- Sesje startują w głównym repozytorium. Zmiany w pozostałych nie trafiają do **Pokaż zmiany**, bo aplikacja porównuje tylko główne, ale pliki zapisane narzędziami agenta widać w artefaktach.
-- Folder dodawany przez agenta wymaga Twojej zgody na dostęp, tak jak każdy folder poza sesją, chyba że w konfiguracji pozwalasz na wszystko. O zgodę opencode może zapytać też przy pierwszej pracy w dodanym repozytorium.
-- Z adresu git powstaje kopia tylko do odczytu, odświeżana raz dziennie. Repozytorium do zmian najpierw sklonuj, a potem dodaj jego folder.
-- Adresy z loginem lub tokenem są odrzucane, bo trafiłyby do modelu.
-- Projekt złożony z samych repozytoriów zrobisz ze zwykłego folderu: otwórz go jako projekt i dodaj do niego repozytoria.
+- Sessions start in the main repository. Changes in the others are not in **Show changes**, as the app compares only the main one, but files written with the agent's tools are among the artifacts.
+- A folder added by an agent needs your permission, like any folder outside the session, unless your configuration allows everything. OpenCode may also ask when an agent first works in an added repository.
+- A git address gives a read-only copy, refreshed once a day. To change a repository, clone it first and add its folder.
+- Addresses with a login or a token are refused, as they would reach the model.
+- For a project made only of repositories, open an ordinary folder as a project and add the repositories to it.
 
-## Artefakty
+## Artifacts
 
-| Grupa | Co w niej jest | Po kliknięciu |
+| Group | What is in it | On click |
 |---|---|---|
-| Opublikowane | artefakty opublikowane przez sesję, jeśli aplikacja ma je włączone | strona |
-| Dokumenty i obrazy | m.in. Markdown, HTML, PDF, obrazy, pliki biurowe, CSV | Markdown od razu do czytania, reszta w karcie pliku |
-| Pliki | pozostałe utworzone i zmienione pliki, z liczbą dodanych i usuniętych linii | karta pliku |
-| Linki | PR-y i zgłoszenia, które agent utworzył albo podał w odpowiedzi | strona |
+| Published | artifacts the session published, if the app has them turned on | the page |
+| Documents and images | Markdown, HTML, PDF, images, office files, CSV and similar | Markdown opens ready to read, the rest in a file tab |
+| Files | other files created or changed, with the number of lines added and removed | a file tab |
+| Links | PRs and issues the agent created or gave in its answer | the page |
 
-**Pokaż zmiany** otwiera porównanie w aplikacji.
+**Show changes** opens the comparison in the app.
 
-## Ograniczenia
+## Limitations
 
-- HTML otwiera się jako kod, bo aplikacja nie pozwala wtyczkom otwierać podglądu stron. Podgląd włącza ikona oka w karcie pliku.
-- Pliki utworzone tylko poleceniem w terminalu widać w projektach z gitem. W zwykłym folderze widać te, które agent zapisał swoimi narzędziami.
-- Projekty bez ani jednej sesji są na liście tylko wtedy, gdy mają gita.
-- Przy kartach u góry nie ma menu bocznego, więc nie ma też listy projektów. Panel otworzysz z palety.
+- HTML opens as code, as the app doesn't let plugins open the page preview. The eye icon in the file tab turns the preview on.
+- Files created only by a terminal command are listed in projects with git. In a plain folder you see those the agent wrote with its own tools.
+- Projects without a single session are listed only if they have git.
+- With tabs at the top there is no sidebar, so there is no project list either. Open the panel from the palette.
 
-## Instalacja
+## Installation
 
-Potrzebny jest opencode 2.6.7 lub nowszy. Skopiuj `package.json`, `README.md`, `src` i `gui` do `~/.config/opencode/plugins/opencode-projects/`.
+Requires OpenCode 2.6.7 or newer. Copy `package.json`, `README.md`, `src` and `gui` to `~/.config/opencode/plugins/opencode-projects/`.
 
-Wtyczka zapisuje w opencode instrukcje, listę repozytoriów, nazwę projektu i jego wygląd. Nie zmienia plików projektu. Sesje bez projektu mają własne puste foldery w `~/.local/share/opencode/scratch/`. Instrukcje, nazwy, opisy i ścieżki repozytoriów trafiają do modelu razem z czatem.
+The plugin stores the instructions, the list of repositories, the project's name and its look in OpenCode. It doesn't change the project's files. Sessions without a project get empty folders of their own in `~/.local/share/opencode/scratch/`. Instructions, names, descriptions and repository paths go to the model along with the chat.
 
-Terminal okna działa w programie wtyczki `src/shell.ts`, który przekazuje klawisze do Twojej powłoki. Jego gniazda leżą w `~/.local/state/opencode-projects/` i ma do nich dostęp tylko Twoje konto. To, co wpisujesz, nie trafia do modelu.
+The window's terminal runs in the plugin's own program, `src/shell.ts`, which passes keys to your shell. Its sockets are in `~/.local/state/opencode-projects/` and only your user account can reach them. What you type doesn't go to the model.
 
-## Ikony
+## Icons
 
-Ikony projektów pochodzą z [Tabler Icons](https://tabler.io/icons) (MIT).
+The project icons come from [Tabler Icons](https://tabler.io/icons) (MIT).
 
-## Rozwój
+## Development
 
 ```sh
+bun install
 bun run typecheck
 bun test
 ```

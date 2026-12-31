@@ -1,28 +1,28 @@
 # opencode-plugins
 
-Seven plugins for [OpenCode](https://github.com/anomalyco/opencode) Desktop: projects, an agent orchestrator, a plugins page, AWS and GitHub accounts, agent updates and subscription usage. The interface is in English and Polish, the documentation in Polish.
+Seven plugins for [OpenCode](https://github.com/anomalyco/opencode) Desktop. The interface is in English and Polish, depending on the app's language.
 
-![Projekt z czatem, sesjami i artefaktami](docs/projekty.png)
+![A project with its chat, sessions and artifacts](docs/projects.png)
 
-## Wtyczki
+## Plugins
 
-| Folder | Co robi |
+| Folder | What it does |
 |---|---|
-| [opencode-projects](opencode-projects) | Lista projektów w menu bocznym. Projekt otwiera się jako czat obok listy sesji i ich artefaktów, może mieć kilka repozytoriów i własne instrukcje. Dodaje też wspólny terminal okna. |
-| [opencode-orchestrator](opencode-orchestrator) | Dzieli cel na zadania, uruchamia agentów w osobnych git worktree i pilnuje ich PR-ów aż do scalenia. |
-| [opencode-plugins](opencode-plugins) | Strona ze wszystkimi wtyczkami, konektorami i umiejętnościami. Dodaje nowe z linku, npm, paczki lub folderu. |
-| [opencode-aws](opencode-aws) | Pokazuje, na których kontach AWS masz aktywną sesję i na jak długo, oraz do nich loguje. |
-| [opencode-github-account](opencode-github-account) | Pokazuje aktywne konto GitHub i przełącza między kontami z GitHub CLI. |
-| [opencode-agent-updates](opencode-agent-updates) | Pokazuje wersje agentów na komputerze i je aktualizuje. |
-| [opencode-usage](opencode-usage) | Pokazuje, ile z limitu subskrypcji już zużyto. |
+| [opencode-projects](opencode-projects) | A list of projects in the sidebar. A project opens as its chat beside its sessions and what they made, and can have several repositories and its own instructions. Also adds one terminal for the whole window. |
+| [opencode-orchestrator](opencode-orchestrator) | Splits a goal into tasks, runs agents in separate git worktrees and follows their PRs until they are merged. |
+| [opencode-plugins](opencode-plugins) | A page with all plugins, connectors and skills. Adds new ones from a link, npm, an archive or a folder. |
+| [opencode-aws](opencode-aws) | Shows which AWS accounts have an active session and for how long, and logs in to them. |
+| [opencode-github-account](opencode-github-account) | Shows the active GitHub account and switches between the accounts of GitHub CLI. |
+| [opencode-agent-updates](opencode-agent-updates) | Shows the versions of the coding agents on the computer and updates them. |
+| [opencode-usage](opencode-usage) | Shows how much of a subscription's limit is used. |
 
-Każda działa osobno. Szczegóły, opcje i ograniczenia są w README w jej folderze.
+Each works on its own. With `opencode-github-account` installed, the AWS and agent update icons share a row with the GitHub account. The details, options and limitations are in the README of each folder, and the history in the [changelog](CHANGELOG.md).
 
-## Instalacja
+## Installation
 
-Potrzebny jest OpenCode 2.6.7 lub nowszy. Wtyczki powstały i były sprawdzane na macOS.
+Requires OpenCode 2.6.7 or newer. The plugins were made and tested on macOS.
 
-Zacznij od strony Wtyczki:
+Start with the Plugins page:
 
 ```bash
 git clone https://github.com/corapoid/opencode-plugins.git
@@ -30,19 +30,19 @@ mkdir -p ~/.config/opencode/plugins/opencode-plugins
 cd opencode-plugins/opencode-plugins && cp -R package.json README.md src gui ~/.config/opencode/plugins/opencode-plugins/
 ```
 
-Pozostałe dodasz już w OpenCode: **Wtyczki → Dodaj** i link do folderu, np.
+Then add the others in OpenCode, with **Plugins → Add** and a link to the folder, for example:
 
 ```
 https://github.com/corapoid/opencode-plugins/tree/main/opencode-projects
 ```
 
-Możesz też skopiować każdą ręcznie, tak samo jak pierwszą. Wtyczka uruchamia kod z Twoimi uprawnieniami, więc najpierw przejrzyj, co instalujesz.
+You can also copy each by hand, the same way as the first one. A plugin runs code with your permissions, so look through what you install.
 
-![Strona Wtyczki](docs/wtyczki.png)
+![The Plugins page](docs/plugins.png)
 
-## Rozwój
+## Development
 
-W folderze wtyczki:
+In a plugin's folder:
 
 ```bash
 bun install
@@ -50,8 +50,8 @@ bun run typecheck
 bun test
 ```
 
-Testy uruchamiają prawdziwy serwer `opencode` w tymczasowym folderze domowym. Zamiast `gh`, `aws` i agentów używają atrap.
+The tests start a real `opencode` server in a temporary home folder. They use stand-ins for `gh`, `aws` and the agents.
 
-## Licencja
+## License
 
-[MIT](LICENSE). Kod i ikony innych autorów są opisane w [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+[MIT](LICENSE). The code and icons of other authors are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

@@ -1,48 +1,58 @@
 # opencode-aws
 
-Pokazuje w OpenCode Desktop konta AWS skonfigurowane na tym komputerze: na których masz aktywną sesję, na jak długo, i loguje do nich jednym kliknięciem.
+Shows the AWS accounts configured on this computer in OpenCode Desktop: which have an active session and for how long. Logs in to them with one click.
 
-## Użycie
+## Usage
 
-- **Ikona AWS** na dole menu bocznego, obok konta GitHub, pokazuje liczbę aktywnych sesji. Żółknie, gdy któraś skończy się w ciągu 15 minut.
-- **Kliknij ikonę**, żeby zobaczyć listę kont z czasem do końca sesji i przyciskiem **Zaloguj**.
-- **Strzałki przy aktywnej sesji** logują ponownie, zanim się skończy.
-- **Sprawdź w AWS** pyta AWS, czy sesje naprawdę działają. Bez tego wtyczka czyta tylko pliki na dysku.
-- Ta sama lista jest w **Ustawienia → Konta AWS**, a w palecie (`⌘⇧P`) znajdziesz **Zaloguj do konta AWS**.
+- **The AWS icon** at the bottom of the sidebar, beside the GitHub account, shows the number of active sessions. It turns yellow when one of them ends within 15 minutes.
+- **Click the icon** to see the accounts with the time left and a **Log in** button.
+- **The arrows beside an active session** log in again before it ends.
+- **Check in AWS** asks AWS whether the sessions really work. Otherwise the plugin only reads files on disk.
+- The same list is in **Settings → AWS accounts**, and the palette (`⌘⇧P`) has **Log in to an AWS account**.
 
-## Skąd są konta
+## Where the accounts come from
 
-Wtyczka nie ma własnej listy. Czyta `~/.aws/config`, `~/.aws/credentials`, `~/.aws/sso/cache` i `~/.saml2aws`.
+The plugin keeps no list of its own. It reads `~/.aws/config`, `~/.aws/credentials`, `~/.aws/sso/cache` and `~/.saml2aws`.
 
-| Profil | Jak się loguje |
+| Profile | How it logs in |
 | --- | --- |
-| SSO | `aws sso login`, w przeglądarce. Jeśli wygasłą sesję da się jeszcze odnowić, obywa się bez niej |
-| saml2aws | `saml2aws login`, z hasłem zapisanym przez saml2aws. Liczba do Authenticatora pojawia się na liście |
-| Azure AD bez konta w saml2aws | `aws-azure-login`, jeśli jest zainstalowany |
-| Rola przez inny profil | tak jak tamten profil |
+| SSO | `aws sso login`, in the browser. If an expired session can still be renewed, no browser is needed |
+| saml2aws | `saml2aws login`, with the password saved by saml2aws. The number for Authenticator appears on the list |
+| Azure AD without an account in saml2aws | `aws-azure-login`, if it is installed |
+| A role through another profile | the same way as that profile |
 
-Gdy profil ma i SSO, i saml2aws, wtyczka wybiera SSO, tak jak AWS CLI.
+When a profile has both SSO and saml2aws, the plugin picks SSO, as AWS CLI does.
 
-Jeśli trzeba wpisać hasło lub kod, pojawi się **Zaloguj w terminalu**. Otworzy to samo polecenie w terminalu sesji, a poza sesją skopiuje je do schowka.
+If a password or a code has to be typed, **Log in in the terminal** appears. It opens the same command in the session's terminal or, outside a session, copies it to the clipboard.
 
-## Czas do końca
+## The time left
 
-- **Odnawia się sama** oznacza sesję SSO, którą AWS CLI przedłuża, dopóki jest używana. Czas obok dotyczy bieżącego tokenu. AWS nie podaje, kiedy skończy się samo odnawianie.
-- Jeśli w `~/.aws/credentials` jest kopia kluczy sesji SSO, logowanie ją odświeża. Nowych profili wtyczka tam nie dopisuje.
-- **Nie wiadomo** oznacza klucze bez zapisanego końca ważności. Sprawdzi je **Sprawdź w AWS**.
+- **Renews itself** means an SSO session that AWS CLI extends as long as it is used. The time beside it is that of the current token. AWS doesn't tell when the renewing ends.
+- If `~/.aws/credentials` has a copy of an SSO session's keys, logging in refreshes it. The plugin doesn't add new profiles there.
+- **Unknown** means keys without a saved expiry. **Check in AWS** checks them.
 
-## Bezpieczeństwo
+## Security
 
-- Klucze i tokeny nie trafiają do okna aplikacji ani do modelu. Okno dostaje nazwy, numery kont, role i czasy.
-- Wtyczka nie pyta o hasła i ich nie widzi.
-- Programy działają bez powłoki i bez `AWS_PROFILE` oraz kluczy ze zmiennych środowiskowych.
+- Keys and tokens never reach the app's window or the model. The window gets names, account numbers, roles and times.
+- The plugin doesn't ask for passwords and doesn't see them.
+- Programs run without a shell and without `AWS_PROFILE` or keys from environment variables.
 
-## Opcje
+## Installation
 
-`folders` (lista) zastępuje foldery, w których szukane są `aws`, `saml2aws` i `aws-azure-login`.
+Requires OpenCode 2.6.7 or newer. Copy `package.json`, `README.md`, `src` and `gui` to `~/.config/opencode/plugins/opencode-aws/`. Desktop will ask you to allow the "AWS accounts" plugin.
 
-## Rozwój
+## Options
 
-`bun test` używa atrap `aws` i `saml2aws` w tymczasowym folderze domowym.
+`folders` (a list) replaces the folders where `aws`, `saml2aws` and `aws-azure-login` are looked for.
 
-Znak AWS pochodzi z [AWS Toolkit](https://github.com/aws/aws-toolkit-vscode) (Apache 2.0) i jest znakiem towarowym Amazon.
+## Development
+
+```sh
+bun install
+bun run typecheck
+bun test
+```
+
+The tests use stand-ins for `aws` and `saml2aws` in a temporary home folder.
+
+The AWS mark comes from [AWS Toolkit](https://github.com/aws/aws-toolkit-vscode) (Apache 2.0) and is a trademark of Amazon.

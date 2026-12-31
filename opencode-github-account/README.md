@@ -1,52 +1,53 @@
 # opencode-github-account
 
-Pokazuje w OpenCode Desktop awatar aktywnego konta GitHub i pozwala przełączać się między kontami zalogowanymi w GitHub CLI (`gh`).
+Shows the avatar of the active GitHub account in OpenCode Desktop and switches between the accounts signed in to GitHub CLI (`gh`).
 
-## Użycie
+## Usage
 
-- Awatar i login są na dole menu bocznego. Gdy menu bocznego nie widać (karty u góry albo menu zwinięte), awatar jest w prawym górnym rogu.
-- Kliknij go i wybierz konto. To samo robi polecenie **GitHub: przełącz konto** w palecie (`⌘⇧P`).
-- W tym samym wierszu mogą mieć ikony inne wtyczki, np. `opencode-agent-updates` i `opencode-aws`.
-- Zmiana zrobiona w terminalu (`gh auth switch`) pojawia się w aplikacji po około 2 sekundach.
-- Nowe konto dodasz w terminalu przez `gh auth login`.
+- The avatar and login are at the bottom of the sidebar. When the sidebar isn't visible (tabs at the top, or the menu collapsed), the avatar is in the top right corner.
+- Click it and pick an account. **GitHub: Switch account** in the palette (`⌘⇧P`) does the same.
+- Other plugins can have icons in the same row, such as `opencode-agent-updates` and `opencode-aws`.
+- A change made in the terminal (`gh auth switch`) appears in the app after about 2 seconds.
+- Add a new account in the terminal with `gh auth login`.
 
-Interfejs jest po polsku albo po angielsku, zależnie od języka aplikacji.
+The interface is in English or Polish, depending on the app's language.
 
-## Co zmienia przełączenie
+## What switching changes
 
-Przełączenie to `gh auth switch`, więc działa **na całym komputerze**, także w terminalu i w agentach, które właśnie pracują.
+Switching is `gh auth switch`, so it applies to **the whole computer**, also to the terminal and to agents already at work.
 
-| | Zmienia się? |
+| | Does it change? |
 |---|---|
-| Polecenia `gh`: PR-y, issues, recenzje | Tak |
-| `git push` i `git pull` przez HTTPS | Tak, jeśli git loguje się przez `gh` (`gh auth setup-git`) |
-| `git push` i `git pull` przez SSH | Nie, decyduje klucz SSH |
-| Autor commitów (`user.name`, `user.email`) | Nie, to ustawienie gita |
+| `gh` commands: PRs, issues, reviews | Yes |
+| `git push` and `git pull` over HTTPS | Yes, if git signs in through `gh` (`gh auth setup-git`) |
+| `git push` and `git pull` over SSH | No, the SSH key decides |
+| The author of commits (`user.name`, `user.email`) | No, that is a git setting |
 
-## Instalacja
+## Installation
 
-Potrzebne: opencode 2.6.7 lub nowszy i `gh` z obsługą `gh auth status --json`.
+Requires OpenCode 2.6.7 or newer and a `gh` that supports `gh auth status --json`.
 
-Skopiuj `package.json`, `README.md`, `src` i `gui` do `~/.config/opencode/plugins/opencode-github-account/`. Desktop zapyta o zgodę na wtyczkę „GitHub account”.
+Copy `package.json`, `README.md`, `src` and `gui` to `~/.config/opencode/plugins/opencode-github-account/`. Desktop will ask you to allow the "GitHub account" plugin.
 
-Jeśli `gh` nie jest w PATH serwera, trzymaj plugin poza `plugins/` i podaj ścieżkę w `opencode.json`:
+If `gh` isn't on the server's PATH, keep the plugin outside `plugins/` and give the path in `opencode.json`:
 
 ```json
-{ "plugins": [{ "package": "/pełna/ścieżka/do/opencode-github-account", "options": { "gh": "/opt/homebrew/bin/gh" } }] }
+{ "plugins": [{ "package": "/full/path/to/opencode-github-account", "options": { "gh": "/opt/homebrew/bin/gh" } }] }
 ```
 
-## Bezpieczeństwo
+## Security
 
-Plugin nie prosi `gh` o tokeny i nigdzie ich nie zapisuje. Przełącza tylko na konta, które `gh` już zna. Awatary aplikacja pobiera z adresu, który podaje GitHub.
+The plugin doesn't ask `gh` for tokens and stores none. It switches only to accounts `gh` already knows. The app loads the avatars from the address GitHub gives.
 
-## Ograniczenia
+## Limitations
 
-- Gdy serwer ma ustawione `GH_TOKEN` lub podobną zmienną, konto wynika z niej i nie da się go przełączyć.
-- Awatary z GitHub Enterprise Server mogą wymagać logowania. Wtedy widać pierwszą literę loginu.
+- When the server has `GH_TOKEN` or a similar variable set, the account follows from it and can't be switched.
+- Avatars from GitHub Enterprise Server may need a login. You then see the first letter of the account's login.
 
-## Rozwój
+## Development
 
 ```sh
+bun install
 bun run typecheck
 bun test
 ```
