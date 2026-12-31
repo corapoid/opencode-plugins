@@ -69,6 +69,7 @@
   "list.empty": "Nie ma jeszcze projektów",
   "list.failed": "Serwer nie odpowiedział.",
   "list.title": "Projekty",
+  "menu.automations": "Automatyzacje",
   "menu.builtin": "Pokaż listę sesji aplikacji",
   "menu.hidden": "Pokaż ukryte projekty",
   "page.advanced": "Zaawansowane",

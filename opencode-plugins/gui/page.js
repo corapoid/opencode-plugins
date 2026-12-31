@@ -33,7 +33,7 @@ module.exports = ({ ctx, ui, task, changed, title, key, toggleLabel, icon, order
             render: (/** @type {any} */ view) => view.Memo("titlebar", `${changed.Version()}`, () => {
                 const color = state.open ? "text-strong" : "icon-weak";
                 return ui.row({}, [ui.row({
-                    key: `${key}-button`, minW: 32, h: 28, px: 8, gap: 4, center: true, radius: 6, role: "button", label: title, help: title, fill: state.open ? "surface-press" : undefined,
+                    key: `${key}-button`, minW: 32, h: 28, px: 8, gap: 4, center: true, radius: 6, role: "button", label: title(), help: title(), fill: state.open ? "surface-press" : undefined,
                     hover: "surface-hover", press: "surface-press", onPress: view.Handler(() => openPage()),
                 }, [ui.icon(icon, { size: 16, color }), badge() ? ui.text(String(badge()), { size: 12, weight: "medium", color: "text-interactive" }) : null].filter(Boolean))]);
             }),
@@ -152,12 +152,12 @@ module.exports = ({ ctx, ui, task, changed, title, key, toggleLabel, icon, order
         return ui.box({ w: "full", h: "full" }, [
             ui.frame({
                 key, pin: { left, top }, w: width - left - EDGE, h: height - top - EDGE,
-                fill: "bg-base", radius: 10, shadow: "raised", clip: 10, focusable: true, role: "region", label: title,
+                fill: "bg-base", radius: 10, shadow: "raised", clip: 10, focusable: true, role: "region", label: title(),
                 // Takes the presses on its empty parts, which would reach the page under it.
                 onPress: view.Handler(() => {}),
             }, [
                 view.Memo("page", `${version}:${docked}:${isTop}`, () => ui.col({ w: "full", h: "full" }, [
-                    ui.row({ w: "full", h: 48, pl: docked || isTop ? 20 : shell.isFull() ? 46 : 118, pr: 20, align: "center" }, bare ? [] : [ui.text(title, { weight: "medium", role: "heading" })]),
+                    ui.row({ w: "full", h: 48, pl: docked || isTop ? 20 : shell.isFull() ? 46 : 118, pr: 20, align: "center" }, bare ? [] : [ui.text(title(), { weight: "medium", role: "heading" })]),
                     body(),
                 ])),
             ]),

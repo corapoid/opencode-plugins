@@ -4,6 +4,13 @@ Each plugin has its own version, the one in its `package.json`. The newest is fi
 
 ## opencode-projects
 
+### 0.6.3 - 2026-12-31
+
+- **Terminal** is now the last item of the menu, below those of the other plugins. **Automations** takes the covered place of **Home**.
+- Fixed: a folder that OpenCode knows under several ids was listed several times, each with the name of its parent folder. It is one project now, with the sessions of all of them.
+- The parent folder beside projects of the same name reads `…/folder`, so that it isn't taken for a label.
+- Fixed: after the app's language changes, titles and tooltips follow it at once. Some stayed in the previous one.
+
 ### 0.6.2 - 2026-12-31
 
 - Fixed: the lower part of the sidebar moved while the terminal opened or closed. It now stays in its place.
@@ -52,6 +59,11 @@ Each plugin has its own version, the one in its `package.json`. The newest is fi
 
 ## opencode-orchestrator
 
+### 0.2.7 - 2026-12-31
+
+- Fixed: after the app's language changes, titles and tooltips follow it at once. Some stayed in the previous one.
+- Clearer wording of some messages in English and Polish.
+
 ### 0.2.6 - 2026-12-31
 
 - Works with tabs at the top, where the board opens from the titlebar.
@@ -94,6 +106,11 @@ Each plugin has its own version, the one in its `package.json`. The newest is fi
 
 ## opencode-plugins
 
+### 0.2.1 - 2026-12-31
+
+- Fixed: after the app's language changes, titles and tooltips follow it at once. Some stayed in the previous one.
+- Clearer wording of some messages in English and Polish.
+
 ### 0.2.0 - 2026-12-31
 
 - Finds new versions of plugins added from a folder of a repository, proposes the update in a notice and shows the number of updates in the menu. Also covers plugins copied by hand whose `package.json` names their repository.
@@ -117,6 +134,11 @@ Each plugin has its own version, the one in its `package.json`. The newest is fi
 
 ## opencode-aws
 
+### 0.1.5 - 2026-12-31
+
+- Fixed: after the app's language changes, titles and tooltips follow it at once. Some stayed in the previous one.
+- Clearer wording of some messages in English.
+
 ### 0.1.4 - 2026-12-31
 
 - Fixed: the line at the foot of the sidebar moved while the terminal opened or closed.
@@ -138,6 +160,10 @@ Each plugin has its own version, the one in its `package.json`. The newest is fi
 - First version: AWS accounts with the state of their sessions and the time left, and login through SSO, saml2aws and aws-azure-login.
 
 ## opencode-github-account
+
+### 0.1.10 - 2026-12-31
+
+- Fixed: after the app's language changes, titles and tooltips follow it at once. Some stayed in the previous one.
 
 ### 0.1.9 - 2026-12-31
 
@@ -181,6 +207,10 @@ Each plugin has its own version, the one in its `package.json`. The newest is fi
 
 ## opencode-agent-updates
 
+### 0.1.8 - 2026-12-31
+
+- Fixed: after the app's language changes, titles and tooltips follow it at once. Some stayed in the previous one.
+
 ### 0.1.7 - 2026-12-31
 
 - Fixed: the line at the foot of the sidebar moved while the terminal opened or closed.
@@ -216,6 +246,10 @@ Each plugin has its own version, the one in its `package.json`. The newest is fi
 - First version: installed and newest versions of ten agents, and updates after you confirm the commands.
 
 ## opencode-usage
+
+### 0.1.4 - 2026-12-31
+
+- Fixed: after the app's language changes, titles and tooltips follow it at once. Some stayed in the previous one.
 
 ### 0.1.3 - 2026-12-31
 

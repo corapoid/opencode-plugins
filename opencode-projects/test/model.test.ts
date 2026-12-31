@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 
-const { projectsOf, projectAt, traces, artifactsOf, ago } = require("../gui/model.js")
+const { projectsOf, joined, projectAt, traces, artifactsOf, ago } = require("../gui/model.js")
 
 const project = (id: string, canonical: string, active: number, more = {}) => ({ id, canonical, vcs: "git", time: { created: 1, updated: 1, active }, ...more })
 const session = (id: string, projectID: string, directory: string, idle: number, updated = idle) => ({ id, projectID, location: { directory }, time: { created: 1, busy: idle - 1, idle, updated } })
@@ -56,4 +56,14 @@ test("ages are told in the largest unit that fits", () => {
   expect(ago(1000, 2000)).toBeNull()
   expect(ago(0, 5 * 60_000)).toEqual([-5, "minute"])
   expect(ago(0, 26 * 3_600_000)).toEqual([-1, "day"])
+})
+
+test("a folder that the server knows under several ids is one project", () => {
+  const projects = [project("old", "/w/shop", 5), project("new", "/w/shop", 9), project("else", "/x/shop", 1)]
+  const list = projectsOf(projects, [session("1", "old", "/w/shop", 20), session("2", "new", "/w/shop", 10)], none)
+  expect(list.map((item: any) => [item.key, item.ids, item.hint])).toEqual([["new", ["old", "new"], "w"], ["else", ["else"], "x"]])
+  expect(list[0].latest.id).toBe("1")
+  expect(joined(projects).get("old").id).toBe("new")
+  // Alone under its name, it needs no hint.
+  expect(projectsOf(projects.slice(0, 2), [], none).map((item: any) => item.hint)).toEqual([""])
 })

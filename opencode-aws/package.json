@@ -1,6 +1,6 @@
 {
   "name": "opencode-aws",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Shows which AWS accounts of this machine have a working session, how long it lasts, and logs in to them from OpenCode.",
   "type": "module",
   "license": "MIT",

@@ -5,10 +5,10 @@ Brings order to the projects in the sidebar of OpenCode Desktop. Clicking a proj
 ## Usage
 
 - **New session** at the very top of the menu (also `⌘T`) always starts a chat without a project and without the panel on the right. You can pick a project under the message box.
-- **Terminal** stands in the menu in place of **Home**. It is one terminal for the whole window, below the page and beside the sidebar, the same in every project and on every screen. See below.
+- **Terminal** is the last item of the menu. It is one terminal for the whole window, below the page and beside the sidebar, the same in every project and on every screen. See below.
 - **The right panel** stays the way you leave it. Once you close it, other projects and sessions open without it, also after the app restarts. The button in the top right corner brings it back.
 - **Tabs at the top** work too. The folder icon in the titlebar, in place of **Home**, opens the list of projects, and the terminal's icon is at the other end.
-- **Home** opens from the palette (`⌘⇧P`). The app doesn't let plugins remove its own items, so its row or icon is covered.
+- **Home** opens from the palette (`⌘⇧P`). The app doesn't let plugins remove its own items, so its row or icon is covered: in the menu by **Automations**, which moves up.
 - **Projects** replace the app's session list. The most recently active ones come first. Section headers collapse.
 - **Click a project**: its last session opens on the left, the **Project** panel on the right.
 - **Hover over a project**: `+` starts a new session in it, and `⋯` opens a menu: open in an editor, pin, rename, settings, hide.

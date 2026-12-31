@@ -8,7 +8,7 @@ const LIMIT = 40_000;
 const PAUSE = 1;
 
 /** A project's repositories and instructions, and the dialog to change them. @param {any} app */
-module.exports = ({ ctx, ui, t, changed, small, avatar, looks, rename, isPinned, isHidden, togglePinned, toggleHidden, find }) => {
+module.exports = ({ ctx, ui, t, named, changed, small, avatar, looks, rename, isPinned, isHidden, togglePinned, toggleHidden, find }) => {
     const Server = ctx.GetService("Server");
     const Dialog = ctx.GetService("Dialog");
     const Toast = ctx.GetService("Toast");
@@ -333,7 +333,7 @@ module.exports = ({ ctx, ui, t, changed, small, avatar, looks, rename, isPinned,
             return id === "advanced" ? [ui.box({ px: 10, py: 6 }, [line()]), link] : [link];
         }));
 
-    ctx.AddDialog({
+    named(() => ctx.AddDialog({
         id: DIALOG,
         title: t("settings.title"),
         size: "x-large",
@@ -368,7 +368,7 @@ module.exports = ({ ctx, ui, t, changed, small, avatar, looks, rename, isPinned,
                 ]);
             });
         },
-    });
+    }));
 
     return { open, load, call, info: (/** @type {string} */ key) => infos[key], known: () => Object.keys(infos) };
 };

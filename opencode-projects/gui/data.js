@@ -1,4 +1,4 @@
-const { traces, artifactsOf } = require("./model.js");
+const { traces, artifactsOf, worked } = require("./model.js");
 
 const PAGE = 100;
 
@@ -17,11 +17,16 @@ module.exports = (Server) => {
         return list && recent ? { projects: list.data || list, sessions: recent.data } : null;
     }
 
-    /** @param {any} project @param {string} [cursor] */
-    async function sessions(project, cursor) {
-        const where = project.id ? `project=${q(project.id)}` : `directory=${q(project.directory)}`;
-        const page = await get(`/api/session?limit=${PAGE}${cursor ? `&cursor=${q(cursor)}` : `&parentID=null&archived=false&${where}`}`);
-        return page && { sessions: page.data, next: page.data.length === PAGE && page.cursor ? page.cursor.next : undefined };
+    /** A page of each of the project's ids. `next` has where those that have more go on. @param {any} project @param {string[]} [next] */
+    async function sessions(project, next) {
+        const from = next
+            ? next.map((cursor) => `cursor=${q(cursor)}`)
+            : (project.id ? project.ids.map((/** @type {string} */ id) => `project=${q(id)}`) : [`directory=${q(project.directory)}`]).map((/** @type {string} */ where) => `parentID=null&archived=false&${where}`);
+        const pages = await Promise.all(from.map((/** @type {string} */ what) => get(`/api/session?limit=${PAGE}&${what}`)));
+        if (pages.some((page) => !page)) return null;
+        const more = pages.filter((page) => page.data.length === PAGE && page.cursor && page.cursor.next).map((page) => page.cursor.next);
+        const list = pages.flatMap((page) => page.data);
+        return { sessions: pages.length > 1 ? list.sort((a, b) => worked(b) - worked(a)) : list, next: more.length ? more : undefined };
     }
 
     /** What the messages of a session told, and the newest one read. @type {Map<string, { newest: string, files: string[], links: any[] }>} */

@@ -1,6 +1,6 @@
 const plugin = require("@opencode/plugin");
 const ui = require("@opencode/ui");
-const { projectsOf, loose, isLoose, isScratch, moved, worked, placeOf, projectAt, ago } = require("./model.js");
+const { projectsOf, joined, loose, isLoose, isScratch, moved, worked, placeOf, projectAt, ago } = require("./model.js");
 const { lookOf } = require("./looks.js");
 
 const PANEL = "project";
@@ -9,8 +9,8 @@ const ICON = "opencode-projects:project";
 const SIDEBAR = { above: 189, below: 33, side: 14, gap: 8, foot: 10, gauge: 24 };
 /** How far the app's New session is above the list, without what other plugins put between them. */
 const NEW = 134;
-/** How far the app's Home is below its New session. */
-const HOME = 31;
+/** How far the rows of the menu are from each other. The app has four: New session, Home, Search and Automations. */
+const ROW = 31;
 /** How many sessions of no project are listed at first. */
 const LOOSE = 6;
 /** A screen shown this long after it was asked for here is the one asked for, in milliseconds. */
@@ -46,6 +46,14 @@ module.exports = plugin.defineWindow((ctx) => {
 
     /** @param {string} key @param {any} [args] */
     const t = (key, args) => I18n.T(key, args);
+    /** What is added with a title keeps it, so it is added again when the language changes. @param {() => any} add */
+    const named = (add) => {
+        let added = add();
+        I18n.Changed.Connect(() => {
+            added.Withdraw();
+            added = add();
+        });
+    };
 
     const pinned = Store.Value("pinned", /** @type {string[]} */ ([]));
     const hidden = Store.Value("hidden", /** @type {string[]} */ ([]));
@@ -66,7 +74,7 @@ module.exports = plugin.defineWindow((ctx) => {
         failed: false,
         showHidden: false,
         /** By a project's key: its sessions, newest first. */
-        sessions: /** @type {Record<string, { list: any[], next?: string, failed?: boolean }>} */ ({}),
+        sessions: /** @type {Record<string, { list: any[], next?: string[], failed?: boolean }>} */ ({}),
         /** By a session's id. */
         artifacts: /** @type {Record<string, any>} */ ({}),
         /** By a project's key: the session last open in this window. */
@@ -99,7 +107,7 @@ module.exports = plugin.defineWindow((ctx) => {
 
     for (const value of [pinned, hidden, builtin, looks, names, closed]) value.Changed.Connect(() => changed.Fire());
 
-    const known = () => new Map((state.raw ? state.raw.projects : []).map((/** @type {any} */ item) => [item.id, item]));
+    const known = () => joined(state.raw ? state.raw.projects : []);
     const all = () => (state.raw ? projectsOf(state.raw.projects, state.raw.sessions, { pinned: pinned.Get(), hidden: hidden.Get(), names: names.Get() }) : []);
     const keyOf = (/** @type {any} */ session) => placeOf(session.projectId || session.projectID, session.directory || session.location.directory, known()).key;
 
@@ -123,8 +131,25 @@ module.exports = plugin.defineWindow((ctx) => {
         }
         state.failed = !raw;
         if (raw) state.raw = raw;
+        if (raw) settle();
         changed.Fire();
         if (raw && (!state.free || raw.sessions.some((/** @type {any} */ item) => item.location.directory === state.free))) await prepare();
+    }
+
+    /** What was chosen for a project stays when the server gives its folder another id. */
+    function settle() {
+        const ids = known();
+        const now = (/** @type {string} */ key) => (ids.get(key) || { id: key }).id;
+        for (const keys of [pinned, hidden]) {
+            const next = [...new Set(keys.Get().map(now))];
+            if (next.join() !== keys.Get().join()) keys.Set(next);
+        }
+        for (const kept of [looks, names]) {
+            const entries = Object.entries(/** @type {Record<string, any>} */ (kept.Get()));
+            if (entries.every(([key]) => now(key) === key)) continue;
+            // What is under the id of today counts.
+            kept.Set(Object.fromEntries([...entries.filter(([key]) => now(key) !== key), ...entries.filter(([key]) => now(key) === key)].map(([key, value]) => [now(key), value])));
+        }
     }
 
     /** Has an empty folder ready, as a session needs one even when it is of no project. */
@@ -511,7 +536,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const small = (view, key, icon, label, run, more) =>
         ui.box({ key, w: 24, h: 24, radius: 5, center: true, role: "button", label, help: label, hover: "surface-press", onPress: view.Handler(run), ...more }, [ui.icon(icon, { size: 14, color: "icon-weak" })]);
 
-    const settings = require("./settings.js")({ ctx, ui, t, changed, small, avatar, looks, rename, isPinned: (/** @type {string} */ key) => pinned.Get().includes(key), isHidden: (/** @type {string} */ key) => hidden.Get().includes(key), togglePinned: (/** @type {string} */ key) => toggle(pinned, key), toggleHidden: (/** @type {string} */ key) => toggle(hidden, key), find: (/** @type {string} */ key) => all().find((item) => item.key === key) });
+    const settings = require("./settings.js")({ ctx, ui, t, named, changed, small, avatar, looks, rename, isPinned: (/** @type {string} */ key) => pinned.Get().includes(key), isHidden: (/** @type {string} */ key) => hidden.Get().includes(key), togglePinned: (/** @type {string} */ key) => toggle(pinned, key), toggleHidden: (/** @type {string} */ key) => toggle(hidden, key), find: (/** @type {string} */ key) => all().find((item) => item.key === key) });
 
     /** Where a new terminal starts: in what is on screen. */
     function folder() {
@@ -520,7 +545,20 @@ module.exports = plugin.defineWindow((ctx) => {
         const place = session ? session.directory : route.kind === "draft" ? route.directory : "";
         return place && !isScratch(place) ? place : "";
     }
-    const terminal = require("./terminal.js")({ ctx, ui, t, changed, folder, ask: settings.call, shell, side: sidebar });
+
+    /**
+     * A row of the menu, as the app draws its own.
+     * @param {any} view @param {{ key: string, icon: string, name: string, help?: string, command: string, bright: boolean, filled?: boolean, run: () => void }} row
+     */
+    function entry(view, { key, icon, name, help, command, bright, filled, run }) {
+        const color = bright ? "text-strong" : "text-faint";
+        return ui.row({ key, w: "full", h: 28, px: 8, gap: 8, radius: 6, align: "center", hoverGroup: true, role: "button", label: help || name, ...(help ? { help, helpSide: "right" } : {}), ...(filled ? { fill: "surface-press" } : {}), hover: "surface-hover", press: "surface-press", onPress: view.Handler(run) }, [
+            ui.icon(icon, { size: 16, color, hoverGroupColor: "text-strong" }),
+            ui.text(name, { size: 13, color, hoverGroupColor: "text-strong", truncate: true, grow: 1 }),
+            Commands.Keybind(command) ? ui.box({ revealOnHover: true }, [ui.keybind({ command })]) : null,
+        ].filter(Boolean));
+    }
+    const terminal = require("./terminal.js")({ ctx, ui, t, named, changed, folder, ask: settings.call, shell, entry, side: sidebar });
 
     /** The repositories the project has besides its own. @param {any} view @param {any} project */
     function repositories(view, project) {
@@ -549,7 +587,7 @@ module.exports = plugin.defineWindow((ctx) => {
             ui.row({ key: `open-${key}`, grow: 1, minW: 0, h: 32, pl: 8, pr: over ? 28 * buttons.length + 4 : status ? 28 : 8, gap: 10, align: "center", role: "button", label: name, help, onPress: view.Handler(open) }, [
                 icon,
                 ui.text(name, { color: selected ? "text-strong" : "text-base", hoverGroupColor: "text-strong", truncate: true, shrink: true }),
-                hint ? ui.text(hint, { size: 12, color: "text-faint", truncate: true, shrink: true }) : null,
+                hint ? ui.text(`…/${hint}`, { size: 12, color: "text-faint", truncate: true, shrink: true }) : null,
             ].filter(Boolean)),
             ui.row({ pin: { right: 8, top: 9 }, align: "center" }, [mark(status)].filter(Boolean)),
             ui.row({ pin: { right: 4, top: 4 }, gap: 2, align: "center", revealOnHover: true }, buttons),
@@ -756,13 +794,32 @@ module.exports = plugin.defineWindow((ctx) => {
               ].filter(Boolean);
     }
 
-    ctx.AddPopover({
+    named(() => ctx.AddPopover({
         id: "projects",
         title: t("list.title"),
         width: 320,
         render: (view) => view.Memo("projects", listVersion(state.width), () => ui.col({ w: 320, fill: "surface-1", border: "border-weak", borderWidth: 1, radius: 10, shadow: "floating" }, [
             ui.col({ key: "projects-popover", w: "full", maxH: Math.max(240, Math.round(height * 0.7)), pad: 6, gap: 10, scrollY: true, role: "list", label: t("list.title") }, listOf(view)),
         ])),
+    }));
+
+    // The list of projects stands for the app's Home, which the app can't leave out of its menu. So Automations is drawn
+    // over it, and what plugins add below starts where Automations was. Search can't take the place: only the app's own
+    // row may open it.
+    ctx.AddSlot({
+        id: "menu",
+        at: "sidebar.section",
+        order: -1000,
+        render: (view) => {
+            changed.Version();
+            const isOpen = App.Route().kind === "automations";
+            return ui.box({ w: "full", h: 0, mt: -ROW - SIDEBAR.gap }, [
+                ui.box({ key: "menu-first", pin: { left: 0, right: 0, top: 1 - 2 * ROW }, h: 28, fill: "bg-weak" }, [
+                    entry(view, { key: "menu-automations", icon: "clock", name: t("menu.automations"), command: "automations.open", bright: isOpen, filled: isOpen, run: () => void Commands.Run("automations.open") }),
+                ]),
+                ui.box({ key: "menu-last", pin: { left: 0, right: 0, top: 1 }, h: 28, fill: "bg-weak" }),
+            ]);
+        },
     });
 
     ctx.AddSlot({
@@ -778,9 +835,10 @@ module.exports = plugin.defineWindow((ctx) => {
             return view.Memo("projects", `${listVersion(space)}:${place}:${low}`, () => {
                 const now = current();
                 const alone = fits();
-                return ui.box({ w: "full", mt: 3 }, [
+                return ui.box({ w: "full", mt: 3 + ROW }, [
                     ruler(view),
-                    terminal.row(view, place + HOME),
+                    // Below the last row of the other plugins, or the app's own.
+                    terminal.row(view, -ROW - (taken("sidebar.section") ? 8 : 10)),
                     // The app goes on with the same draft when its New session is pressed on one that is empty, and tells
                     // nobody. On Home it takes the project last used.
                     alone && state.free && ((route.kind === "draft" && now) || route.kind === "home")
@@ -889,7 +947,7 @@ module.exports = plugin.defineWindow((ctx) => {
         ].filter(Boolean));
     }
 
-    ctx.AddPanel({
+    named(() => ctx.AddPanel({
         id: PANEL,
         title: t("panel.title"),
         icon: ICON,
@@ -906,7 +964,7 @@ module.exports = plugin.defineWindow((ctx) => {
                 return side(view, all().find((item) => item.key === key), session, props.height);
             });
         },
-    });
+    }));
 
     // A chat that has not begun has no side region of the app's.
     ctx.AddSlot({
@@ -927,12 +985,12 @@ module.exports = plugin.defineWindow((ctx) => {
     });
 
     // The app's own shortcut, which would move the sidebar without telling.
-    ctx.AddCommand({ id: "sidebar", title: t("action.sidebar"), bind: "mod+shift+b", follows: "sidebar", hidden: true, editable: true, enabled: () => (changed.Version(), !shell.isTop()), run: shell.toggle });
+    named(() => ctx.AddCommand({ id: "sidebar", title: t("action.sidebar"), bind: "mod+shift+b", follows: "sidebar", hidden: true, editable: true, enabled: () => (changed.Version(), !shell.isTop()), run: shell.toggle }));
 
     // The app's own shortcut, for a session of no project as well.
-    ctx.AddCommand({ id: "new", title: t("action.new"), follows: "tab.new", hidden: true, editable: true, enabled: () => (changed.Version(), Boolean(state.free)), run: startFree });
+    named(() => ctx.AddCommand({ id: "new", title: t("action.new"), follows: "tab.new", hidden: true, editable: true, enabled: () => (changed.Version(), Boolean(state.free)), run: startFree }));
 
-    ctx.AddCommand({
+    named(() => ctx.AddCommand({
         id: "open",
         title: t("command.open"),
         group: t("list.title"),
@@ -944,7 +1002,7 @@ module.exports = plugin.defineWindow((ctx) => {
             openBeside(session.id, true);
             refresh();
         },
-    });
+    }));
 
     const start = App.Route();
     Object.assign(state, { was: start.kind, from: start.directory || "" });

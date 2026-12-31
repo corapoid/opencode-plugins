@@ -11,7 +11,7 @@ const extension = (/** @type {string} */ path) => (base(path).match(/\.([^.]+)$/
 function projectsOf(projects, sessions, prefs) {
     /** @type {Map<string, any>} */
     const all = new Map();
-    const known = new Map(projects.map((item) => [item.id, item]));
+    const known = joined(projects);
     // Looking at a session changes its `updated`, which would move its project at every press.
     for (const session of sessions.toSorted((a, b) => worked(b) - worked(a))) {
         if (isLoose(session)) continue;
@@ -19,7 +19,7 @@ function projectsOf(projects, sessions, prefs) {
         const found = all.get(key);
         if (!found) all.set(key, { ...entry(key, directory, project), latest: session, at: worked(session) });
     }
-    for (const project of projects) if (project.vcs && !all.has(project.id)) all.set(project.id, { ...entry(project.id, project.canonical, project), latest: null, at: project.time.active });
+    for (const project of new Set(known.values())) if (project.vcs && !all.has(project.id)) all.set(project.id, { ...entry(project.id, project.canonical, project), latest: null, at: project.time.active });
     const rank = (/** @type {any} */ item) => (item.pinned ? 1 : 0);
     const names = prefs.names || {};
     const list = [...all.values()].map((item) => ({ ...item, name: names[item.key] || item.name }));
@@ -59,8 +59,25 @@ function placeOf(projectId, directory, known) {
     return project && project.id !== "global" && base(project.canonical) !== project.canonical ? { key: project.id, directory: project.canonical, project } : { key: `dir:${directory}`, directory, project: undefined };
 }
 
+/**
+ * The projects by their ids. The server gives a folder another id once its repository changes and keeps the old one, so
+ * those of one folder are the same project here: the one last active, which has all the `ids`.
+ * @param {any[]} projects @returns {Map<string, any>}
+ */
+function joined(projects) {
+    /** @type {Map<string, any[]>} */
+    const folders = new Map();
+    for (const item of projects) folders.set(item.canonical, [...(folders.get(item.canonical) || []), item]);
+    const active = (/** @type {any} */ item) => (item.time && item.time.active) || 0;
+    return new Map([...folders.values()].flatMap((same) => {
+        const last = same.toSorted((a, b) => active(b) - active(a) || Number(Boolean(b.name)) - Number(Boolean(a.name)) || (a.id < b.id ? -1 : 1))[0];
+        const main = { ...last, vcs: last.vcs || (same.find((item) => item.vcs) || last).vcs, ids: same.map((item) => item.id) };
+        return same.map((item) => /** @type {[string, any]} */ ([item.id, main]));
+    }));
+}
+
 /** @param {string} key @param {string} directory @param {any} project */
-const entry = (key, directory, project) => ({ key, directory, id: project ? project.id : "", name: (project && project.name) || base(directory), icon: (project && project.icon) || {} });
+const entry = (key, directory, project) => ({ key, directory, id: project ? project.id : "", ids: project ? project.ids : [], name: (project && project.name) || base(directory), icon: (project && project.icon) || {} });
 
 /** Whether a path is in a folder or is that folder. @param {string} path @param {string} folder */
 const within = (path, folder) => path === folder || path.startsWith(folder.replace(/[\\/]*$/, "/"));
@@ -135,4 +152,4 @@ function ago(at, now) {
     return minutes < 43_200 ? [-Math.floor(minutes / 1440), "day"] : [-Math.floor(minutes / 43_200), "month"];
 }
 
-module.exports = { projectsOf, loose, isLoose, isScratch, moved, worked, placeOf, projectAt, traces, artifactsOf, ago, within, relative, base };
+module.exports = { projectsOf, joined, loose, isLoose, isScratch, moved, worked, placeOf, projectAt, traces, artifactsOf, ago, within, relative, base };

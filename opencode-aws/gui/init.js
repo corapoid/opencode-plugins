@@ -29,6 +29,14 @@ module.exports = plugin.defineWindow((ctx) => {
 
     /** @param {string} key @param {any} [args] */
     const t = (key, args) => I18n.T(key, args);
+    /** What is added with a title keeps it, so it is added again when the language changes. @param {() => any} add */
+    const named = (add) => {
+        let added = add();
+        I18n.Changed.Connect(() => {
+            added.Withdraw();
+            added = add();
+        });
+    };
 
     const state = { accounts: /** @type {any[] | null} */ (null), failed: false, checking: false, checked: 0 };
 
@@ -207,7 +215,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const checkButton = (/** @type {any} */ view) => ui.button({ key: "aws-check", text: t("action.check"), help: t("action.check.help"), size: "small", variant: "ghost", loading: state.checking, onPress: view.Handler(() => task.spawn(check)) });
     const version = () => `${changed.Version()}`;
 
-    ctx.AddPopover({
+    named(() => ctx.AddPopover({
         id: "accounts",
         title: t("page.title"),
         width: WIDTH,
@@ -223,9 +231,9 @@ module.exports = plugin.defineWindow((ctx) => {
                     ui.col({ key: "aws-list", w: "full", maxH: 460, scrollY: true }, [content(view)]),
                 ]);
             }),
-    });
+    }));
 
-    ctx.AddSettingsPage({
+    named(() => ctx.AddSettingsPage({
         id: PAGE,
         title: t("page.title"),
         description: t("page.description"),
@@ -233,7 +241,7 @@ module.exports = plugin.defineWindow((ctx) => {
         entries: [{ id: PAGE, title: t("page.title"), description: t("page.description"), keywords: "aws sso saml saml2aws login session sesja konto profil" }],
         render: (view) => view.Memo("page", version(), () => content(view)),
         renderActions: (view) => (changed.Version(), checkButton(view)),
-    });
+    }));
 
     /** What the icon says, once there are accounts. */
     function button() {
@@ -267,8 +275,8 @@ module.exports = plugin.defineWindow((ctx) => {
         },
     });
 
-    ctx.AddCommand({ id: "open", title: t("page.title"), description: t("page.description"), run: () => Layout.OpenSettings(PAGE) });
-    ctx.AddCommand({
+    named(() => ctx.AddCommand({ id: "open", title: t("page.title"), description: t("page.description"), run: () => Layout.OpenSettings(PAGE) }));
+    named(() => ctx.AddCommand({
         id: "login",
         title: t("command.login"),
         keywords: "aws sso saml konto account login",
@@ -281,7 +289,7 @@ module.exports = plugin.defineWindow((ctx) => {
             const account = some.find((item) => item.id === picked);
             if (account) act("login", account);
         },
-    });
+    }));
 
     const refresh = () => task.spawn(() => load());
     Server.OnEvent(`rpc.${RPC}.changed`).Connect(refresh);

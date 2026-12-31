@@ -21,6 +21,14 @@ module.exports = plugin.defineWindow((ctx) => {
 
     /** @param {string} key @param {any} [args] */
     const t = (key, args) => I18n.T(key, args);
+    /** What is added with a title keeps it, so it is added again when the language changes. @param {() => any} add */
+    const named = (add) => {
+        let added = add();
+        I18n.Changed.Connect(() => {
+            added.Withdraw();
+            added = add();
+        });
+    };
 
     const state = {
         sources: /** @type {any[] | null} */ (null),
@@ -162,7 +170,7 @@ module.exports = plugin.defineWindow((ctx) => {
         Popover.Toggle({ id: "limits", anchorKey: ANCHOR, side: "top", align: "start", gap: 6 });
     }
 
-    ctx.AddPopover({
+    named(() => ctx.AddPopover({
         id: "limits",
         title: t("title"),
         width: 380,
@@ -186,7 +194,7 @@ module.exports = plugin.defineWindow((ctx) => {
                     ]),
                 ]);
             }),
-    });
+    }));
 
     /** Every provider. @param {any} view @param {number} [width] */
     function everything(view, width) {
@@ -215,7 +223,7 @@ module.exports = plugin.defineWindow((ctx) => {
         ];
     }
 
-    ctx.AddPanel({
+    named(() => ctx.AddPanel({
         id: "usage",
         title: t("tab"),
         description: t("tab.description"),
@@ -223,10 +231,10 @@ module.exports = plugin.defineWindow((ctx) => {
         onFocus: () => task.spawn(() => loadAll(false)),
         render: (view, props) =>
             view.Memo("panel", `${changed.Version()}:${props.width > 720}`, () => ui.col({ w: "full", h: "full", pad: 12, gap: 12, fill: "bg-base" }, everything(view, props.width))),
-    });
+    }));
 
     // A chat that hasn't started has no side panel to put a tab into.
-    ctx.AddDialog({
+    named(() => ctx.AddDialog({
         id: "usage",
         title: t("tab"),
         size: "x-large",
@@ -237,7 +245,7 @@ module.exports = plugin.defineWindow((ctx) => {
                     ui.col({ w: "full", grow: 1, minH: 0, px: 16, pb: 16, gap: 12 }, everything(view, 880)),
                 ]),
             ),
-    });
+    }));
 
     function openAll() {
         Popover.Close();
@@ -246,7 +254,7 @@ module.exports = plugin.defineWindow((ctx) => {
         task.spawn(() => loadAll(false));
     }
 
-    ctx.AddCommand({ id: "open", title: t("command"), keywords: "usage quota limit subscription zużycie limity subskrypcja", run: openAll });
+    named(() => ctx.AddCommand({ id: "open", title: t("command"), keywords: "usage quota limit subscription zużycie limity subskrypcja", run: openAll }));
 
     const refresh = () => task.spawn(() => loadCurrent());
     Server.Connected.Connect((up) => {

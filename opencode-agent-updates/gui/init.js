@@ -21,6 +21,14 @@ module.exports = plugin.defineWindow((ctx) => {
 
     /** @param {string} key @param {any} [args] */
     const t = (key, args) => I18n.T(key, args);
+    /** What is added with a title keeps it, so it is added again when the language changes. @param {() => any} add */
+    const named = (add) => {
+        let added = add();
+        I18n.Changed.Connect(() => {
+            added.Withdraw();
+            added = add();
+        });
+    };
 
     const state = {
         agents: /** @type {any[] | null} */ (null),
@@ -144,7 +152,7 @@ module.exports = plugin.defineWindow((ctx) => {
         ]);
     }
 
-    ctx.AddSettingsPage({
+    named(() => ctx.AddSettingsPage({
         id: PAGE,
         title: t("page.title"),
         description: t("page.description"),
@@ -159,7 +167,7 @@ module.exports = plugin.defineWindow((ctx) => {
                 ui.button({ text: t("action.check"), size: "small", variant: "neutral", loading: state.loading, onPress: view.Handler(() => load(true)) }),
             ].filter(Boolean));
         },
-    });
+    }));
 
     /** What the button says, only while there is something to do. */
     function button() {
@@ -190,12 +198,12 @@ module.exports = plugin.defineWindow((ctx) => {
         },
     });
 
-    ctx.AddCommand({
+    named(() => ctx.AddCommand({
         id: "open",
         title: t("command.open"),
         description: t("page.description"),
         run: () => Layout.OpenSettings(PAGE),
-    });
+    }));
 
     Server.Connected.Connect((up) => {
         if (up) task.spawn(() => load());

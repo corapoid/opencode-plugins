@@ -22,6 +22,14 @@ module.exports = plugin.defineWindow((ctx) => {
 
     /** @param {string} key @param {any} [args] */
     const t = (key, args) => I18n.T(key, args);
+    /** What is added with a title keeps it, so it is added again when the language changes. @param {() => any} add */
+    const named = (add) => {
+        let added = add();
+        I18n.Changed.Connect(() => {
+            added.Withdraw();
+            added = add();
+        });
+    };
 
     const noTasks = (state = "open") => ({ state, issues: /** @type {any[] | null} */ (null), total: 0, next: "", error: "", loading: false });
     /** What belongs to one project. `setup` is its steps, and the agents and models to choose from. */
@@ -236,7 +244,7 @@ module.exports = plugin.defineWindow((ctx) => {
         }),
     };
     const content = views(app);
-    const page = pages({ ctx, ui, task, changed: ctx.CreateSignal(), title: "Orchestrator", key: "orchestrator-page", toggleLabel: () => t("action.sidebar"), icon: "opencode-orchestrator:fleet", order: 2, openPage: () => openPage() });
+    const page = pages({ ctx, ui, task, changed: ctx.CreateSignal(), title: () => "Orchestrator", key: "orchestrator-page", toggleLabel: () => t("action.sidebar"), icon: "opencode-orchestrator:fleet", order: 2, openPage: () => openPage() });
 
     Server.OnEvent(`rpc.${RPC}.updated`).Connect(app.refresh);
     Server.Connected.Connect((up) => {
@@ -245,7 +253,7 @@ module.exports = plugin.defineWindow((ctx) => {
     // The server writes its notices in the same language.
     I18n.Changed.Connect(app.refresh);
 
-    ctx.AddPanel({
+    named(() => ctx.AddPanel({
         id: "board",
         title: "Orchestrator",
         description: t("board.description"),
@@ -260,7 +268,7 @@ module.exports = plugin.defineWindow((ctx) => {
                 ui.col({ w: "full", h: "full", pad: 12, gap: 12, fill: "bg-base" }, content(view, props.directory)),
             );
         },
-    });
+    }));
 
     ctx.AddDialog({
         id: "board",
@@ -334,14 +342,14 @@ module.exports = plugin.defineWindow((ctx) => {
             )),
     });
 
-    ctx.AddCommand({
+    named(() => ctx.AddCommand({
         id: "open",
         title: t("command.board"),
         description: t("board.description"),
         run: () => openBoard(),
-    });
+    }));
     // The app's own shortcut, which would move the sidebar without telling the page.
-    ctx.AddCommand({
+    named(() => ctx.AddCommand({
         id: "sidebar",
         title: t("action.sidebar"),
         bind: "mod+shift+b",
@@ -350,8 +358,8 @@ module.exports = plugin.defineWindow((ctx) => {
         editable: true,
         enabled: page.watch,
         run: page.toggleSidebar,
-    });
-    ctx.AddCommand({
+    }));
+    named(() => ctx.AddCommand({
         id: "tasks",
         title: t("command.tasks"),
         run: () => {
@@ -360,5 +368,5 @@ module.exports = plugin.defineWindow((ctx) => {
             if (!Sessions.Routed()) openBoard();
             else if (Layout.PanelState("board") !== "visible") Layout.OpenPanel("board");
         },
-    });
+    }));
 });

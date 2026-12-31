@@ -17,6 +17,14 @@ module.exports = plugin.defineWindow((ctx) => {
 
     /** @param {string} key @param {any} [args] */
     const t = (key, args) => I18n.T(key, args);
+    /** What is added with a title keeps it, so it is added again when the language changes. @param {() => any} add */
+    const named = (add) => {
+        let added = add();
+        I18n.Changed.Connect(() => {
+            added.Withdraw();
+            added = add();
+        });
+    };
 
     const state = { accounts: /** @type {any[] | null} */ (null), error: "", busy: "" };
     const failed = (/** @type {string} */ error) => Toast.Show({ title: t("switch.failed"), description: error, variant: "error" });
@@ -91,7 +99,7 @@ module.exports = plugin.defineWindow((ctx) => {
         ].filter(Boolean));
     }
 
-    ctx.AddPopover({
+    named(() => ctx.AddPopover({
         id: "accounts",
         title: t("title"),
         width: 280,
@@ -105,7 +113,7 @@ module.exports = plugin.defineWindow((ctx) => {
                     ui.row({ w: "full", px: 8, py: 6 }, [ui.text(note, { size: 12, color: "text-weak", wrap: true, selectable: true })]),
                 ]);
             }),
-    });
+    }));
 
     /** Changes as the pictures land, which a memo has to know. */
     const pictures = () => (state.accounts || []).map((item) => (item.avatar ? Images.State(Images.Load(sized(item.avatar))).status : "-")).join();
@@ -145,7 +153,7 @@ module.exports = plugin.defineWindow((ctx) => {
         },
     });
 
-    ctx.AddCommand({
+    named(() => ctx.AddCommand({
         id: "switch",
         title: t("command.switch"),
         keywords: "github gh account konto user login avatar",
@@ -162,7 +170,7 @@ module.exports = plugin.defineWindow((ctx) => {
             const account = accounts.find((item) => keyOf(item) === picked);
             if (account) await change(account);
         },
-    });
+    }));
 
     const refresh = () => task.spawn(load);
     Server.OnEvent(`rpc.${RPC}.changed`).Connect(refresh);

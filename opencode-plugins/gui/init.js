@@ -34,6 +34,14 @@ module.exports = plugin.defineWindow((ctx) => {
 
     /** @param {string} key @param {any} [args] */
     const t = (key, args) => I18n.T(key, args);
+    /** What is added with a title keeps it, so it is added again when the language changes. @param {() => any} add */
+    const named = (add) => {
+        let added = add();
+        I18n.Changed.Connect(() => {
+            added.Withdraw();
+            added = add();
+        });
+    };
     /** @param {string} key @param {number} count */
     const count = (key, count) => t(`${key}.${I18n.Plural(count)}`, { count });
 
@@ -101,9 +109,11 @@ module.exports = plugin.defineWindow((ctx) => {
             task.spawn(load);
         });
     }
+    // Plugins bring their titles in several languages.
+    I18n.Changed.Connect(() => void (state.entries && task.spawn(load)));
     for (const event of ["plugin.", "skill.", "mcp.", "config."]) Server.OnEvent(event).Connect(soon);
 
-    const page = pages({ ctx, ui, task, changed, title: t("page.title"), key: "plugins-page", toggleLabel: () => t("action.sidebar"), icon: "opencode-plugins:puzzle", order: 3, openPage: () => openPage(), badge: () => outdated().length, bare: true });
+    const page = pages({ ctx, ui, task, changed, title: () => t("page.title"), key: "plugins-page", toggleLabel: () => t("action.sidebar"), icon: "opencode-plugins:puzzle", order: 3, openPage: () => openPage(), badge: () => outdated().length, bare: true });
 
     /** @param {any} item @param {() => Promise<{ error: string }>} change */
     async function during(item, change) {
@@ -311,7 +321,7 @@ module.exports = plugin.defineWindow((ctx) => {
         if (picked === "file") System.Reveal(state.file);
     }
 
-    const adding = require("./add.js")({ ctx, ui, t, count, changed, call, tile, line, keep: page.keep, onAdded: (/** @type {any} */ found) => {
+    const adding = require("./add.js")({ ctx, ui, t, named, count, changed, call, tile, line, keep: page.keep, onAdded: (/** @type {any} */ found) => {
         state.added = System.Now();
         // It is to be seen, whatever was looked for.
         search.SetText("");
@@ -405,9 +415,9 @@ module.exports = plugin.defineWindow((ctx) => {
     }
 
     ctx.AddSlot({ id: "page", at: "window.overlay", render: (view, props) => page.render(view, props, version(), () => body(view)) });
-    ctx.AddDialog({ id: "page", title: t("page.title"), size: "x-large", render: (/** @type {any} */ view) => view.Memo("page-dialog", version(), () => ui.col({ w: "full", h: "full", pt: 24 }, [body(view)])) });
+    named(() => ctx.AddDialog({ id: "page", title: t("page.title"), size: "x-large", render: (/** @type {any} */ view) => view.Memo("page-dialog", version(), () => ui.col({ w: "full", h: "full", pt: 24 }, [body(view)])) }));
 
-    ctx.AddDialog({
+    named(() => ctx.AddDialog({
         id: DETAILS,
         title: t("action.details"),
         size: "normal",
@@ -420,7 +430,7 @@ module.exports = plugin.defineWindow((ctx) => {
             const parts = item.features ? ["server", "tui", "gui"].filter((part) => item.features[part]).map((part) => t(`part.${{ server: "server", tui: "terminal", gui: "window" }[part]}`)) : [];
             const facts = [
                 [t("detail.kind"), t(`kind.${item.kind}`)],
-                [t("detail.status"), told ? told.text : t(item.on ? "status.on" : "status.off")],
+                [t("detail.status"), told ? told.text : t(`${item.on ? "status.on" : "status.off"}${item.kind === "connector" ? ".connector" : ""}`)],
                 [t("detail.version"), item.version],
                 [t("detail.author"), item.author],
                 [t("detail.parts"), parts.join("\n")],
@@ -438,7 +448,7 @@ module.exports = plugin.defineWindow((ctx) => {
                 ].filter(Boolean)),
             ]);
         }),
-    });
+    }));
 
     // Tells a plugin that fills the sidebar how much is taken.
     Contracts.Register("sidebar.layout", { at: "sidebar.section", height: 23 });
@@ -475,11 +485,11 @@ module.exports = plugin.defineWindow((ctx) => {
         }
     });
 
-    ctx.AddCommand({ id: "open", title: t("page.title"), description: t("page.about"), run: openPage });
-    ctx.AddCommand({ id: "add", title: t("command.add"), run: () => {
+    named(() => ctx.AddCommand({ id: "open", title: t("page.title"), description: t("page.about"), run: openPage }));
+    named(() => ctx.AddCommand({ id: "add", title: t("command.add"), run: () => {
         if (!page.isOpen()) openPage();
         adding.open();
-    } });
+    } }));
     // The app's own shortcut, which would move the sidebar without telling the page.
-    ctx.AddCommand({ id: "sidebar", title: t("action.sidebar"), bind: "mod+shift+b", follows: "sidebar", hidden: true, editable: true, enabled: page.watch, run: page.toggleSidebar });
+    named(() => ctx.AddCommand({ id: "sidebar", title: t("action.sidebar"), bind: "mod+shift+b", follows: "sidebar", hidden: true, editable: true, enabled: page.watch, run: page.toggleSidebar }));
 });

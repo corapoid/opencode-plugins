@@ -1,6 +1,6 @@
 {
   "name": "opencode-projects",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "description": "A list of projects in the sidebar of OpenCode Desktop. A project opens as its chat beside its sessions and what they made, and can have several repositories and instructions of its own.",
   "type": "module",
   "license": "MIT",

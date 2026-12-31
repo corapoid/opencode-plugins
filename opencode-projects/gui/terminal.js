@@ -14,7 +14,7 @@ const EDGE = 8;
  * @param {any} deps `folder` tells where a new one starts, `ask` calls the server half. `side` is
  * the sidebar's width, or 0.
  */
-module.exports = ({ ctx, ui, t, changed, folder, ask, shell, side }) => {
+module.exports = ({ ctx, ui, t, named, changed, folder, ask, shell, entry, side }) => {
     const Terminal = ctx.GetService("Terminal");
     const Server = ctx.GetService("Server");
     const Layout = ctx.GetService("Layout");
@@ -222,21 +222,16 @@ module.exports = ({ ctx, ui, t, changed, folder, ask, shell, side }) => {
     }
 
     const COMMAND = "opencode-projects.terminal";
-    ctx.AddCommand({ id: "terminal", title: t("terminal.toggle"), section: "terminal", bind: "mod+shift+j", editable: true, run: toggle });
+    named(() => ctx.AddCommand({ id: "terminal", title: t("terminal.toggle"), section: "terminal", bind: "mod+shift+j", editable: true, run: toggle }));
 
     const label = () => t(open.Get() ? "terminal.hide" : "terminal.show");
     const pressed = (/** @type {any} */ view) => view.Handler(toggle);
 
-    /** As the app draws the rows beside it. @param {any} view @param {number} top */
+    /** Its row in the menu. @param {any} view @param {number} top */
     const row = (view, top) => {
         const shown = open.Get();
-        const keys = Commands.Keybind(COMMAND);
-        return ui.box({ key: "terminal-place", pin: { left: 0, right: 0, top }, h: 28, fill: "bg-weak" }, [
-            ui.row({ key: "terminal-row", w: "full", h: 28, px: 8, gap: 8, radius: 6, align: "center", hoverGroup: true, role: "button", label: label(), help: label(), helpSide: "right", hover: "surface-hover", press: "surface-press", onPress: pressed(view) }, [
-                ui.icon("terminal", { size: 16, color: shown ? "text-strong" : "text-faint", hoverGroupColor: "text-strong" }),
-                ui.text(t("terminal.title"), { size: 13, color: shown ? "text-strong" : "text-faint", hoverGroupColor: "text-strong", truncate: true, grow: 1 }),
-                keys ? ui.box({ revealOnHover: true }, [ui.keybind({ command: COMMAND })]) : null,
-            ].filter(Boolean)),
+        return ui.box({ key: "terminal-place", pin: { left: 0, right: 0, top }, h: 28 }, [
+            entry(view, { key: "terminal-row", icon: "terminal", name: t("terminal.title"), help: label(), command: COMMAND, bright: shown, run: toggle }),
         ]);
     };
 

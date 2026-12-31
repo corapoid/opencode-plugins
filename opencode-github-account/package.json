@@ -1,6 +1,6 @@
 {
   "name": "opencode-github-account",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "description": "Shows the active GitHub account of opencode with its avatar, and switches between the accounts signed in to GitHub CLI.",
   "type": "module",
   "license": "MIT",

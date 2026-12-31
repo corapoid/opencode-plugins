@@ -1,7 +1,7 @@
 const DIALOG = "add";
 
 /** The dialog that adds a plugin or skills: from where, what is in it, and the user's yes. @param {any} app */
-module.exports = ({ ctx, ui, t, count, changed, call, tile, line, onAdded, keep }) => {
+module.exports = ({ ctx, ui, t, named, count, changed, call, tile, line, onAdded, keep }) => {
     const Dialog = ctx.GetService("Dialog");
     const Workspace = ctx.GetService("Workspace");
     const Toast = ctx.GetService("Toast");
@@ -159,7 +159,7 @@ module.exports = ({ ctx, ui, t, count, changed, call, tile, line, onAdded, keep 
         ];
     }
 
-    ctx.AddDialog({
+    named(() => ctx.AddDialog({
         id: DIALOG,
         title: t("add.title"),
         size: "normal",
@@ -172,7 +172,7 @@ module.exports = ({ ctx, ui, t, count, changed, call, tile, line, onAdded, keep 
                 ui.dialogHeader({ title: t(state.found ? "add.check" : "add.title"), closeLabel: t("action.close") }),
                 ...(state.found ? preview(view, state.found) : asking(view)),
             ])),
-    });
+    }));
 
     return { open, pickFile, pickFolder };
 };

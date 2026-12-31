@@ -38,7 +38,7 @@
   "confirm.stop.title": "Stop {{id}}?",
   "error.agent": "There is no agent “{{id}}”. Pick another one under Steps.",
   "error.gone": "This worker no longer exists.",
-  "error.limit": "{{count}} workers are already running, which is the limit. Wait until one stops.",
+  "error.limit": "The limit of workers running at once is {{count}}. Wait until one stops.",
   "error.login": "GitHub CLI is not signed in on the server. Run “gh auth login” there.",
   "error.no_repo": "This project has no repository on GitHub.",
   "error.not_open": "#{{number}} is no longer open.",
