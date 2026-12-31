@@ -4,6 +4,11 @@ Each plugin has its own version, the one in its `package.json`. The newest is fi
 
 ## opencode-projects
 
+### 0.6.4 - 2026-12-31
+
+- Fixed: the terminal slides in and out again. Since 0.6.2 it appeared and went away at once.
+- Fixed: since 0.6.3 the list of projects ended too high, and what is at the foot of the sidebar moved a little as the terminal opened or closed.
+
 ### 0.6.3 - 2026-12-31
 
 - **Terminal** is now the last item of the menu, below those of the other plugins. **Automations** takes the covered place of **Home**.

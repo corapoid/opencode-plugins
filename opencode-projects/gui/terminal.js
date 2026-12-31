@@ -2,6 +2,8 @@ const { keyOfChord, CHORDS } = require("./keys.js");
 
 /** The app moves its pages and sidebar for the terminal this long, in seconds. */
 const MOVES = 0.6;
+/** After this much of it nothing is seen to move any more. */
+const SEEN = 0.4;
 /** The space around it, as the app has around its pages. */
 const EDGE = 8;
 
@@ -29,6 +31,8 @@ module.exports = ({ ctx, ui, t, named, changed, folder, ask, shell, entry, side 
     const ALL = `/api/experimental/session/${OWNER}/terminal`;
     const PTY = "/api/experimental/persistent-pty";
     const KEYS = "projects-terminal-keys";
+    /** Has the keyboard while the terminal leaves. The app would give it to the first button of the window, which then stands out. */
+    const REST = "projects-terminal-rest";
     const HEAD = 37;
     const LOWEST = 120;
     /**
@@ -44,23 +48,21 @@ module.exports = ({ ctx, ui, t, named, changed, folder, ask, shell, entry, side 
 
     /**
      * The app moves its sidebar up as the terminal comes, with all that is at its foot. So that nothing there moves, what
-     * the sidebar holds is drawn over the window before that, and until the app has moved the sidebar back.
+     * the sidebar holds is drawn over the window from then on, and until the app has moved the sidebar back.
+     * The app moves its pages only for what changes as the user presses something, and not for what a timer changes.
      */
     const at = { shown: open.Get(), held: open.Get() };
     function move() {
         const turn = ++state.turn;
-        const now = open.Get();
-        if (now) at.held = true;
-        else at.shown = false;
-        task.delay(now ? 0.05 : MOVES, () => {
+        at.shown = open.Get();
+        if (at.shown) at.held = true;
+        changed.Fire();
+        task.delay(MOVES, () => {
             if (turn !== state.turn) return;
-            Object.assign(at, { shown: now, held: now });
+            state.turn = 0;
+            if (at.held === at.shown) return;
+            at.held = at.shown;
             changed.Fire();
-            // Until then the sidebar can't be measured.
-            if (now) task.delay(MOVES, () => {
-                if (turn === state.turn) state.turn = 0;
-            });
-            else state.turn = 0;
         });
     }
 
@@ -137,7 +139,7 @@ module.exports = ({ ctx, ui, t, named, changed, folder, ask, shell, entry, side 
     async function prepare(asked) {
         if (state.busy) return;
         state.busy = true;
-        const running = (await runs()) || [];
+        const running = ((await runs()) || []).filter((/** @type {any} */ item) => !ending.has(item.id));
         learn(running);
         const known = running.find((/** @type {any} */ item) => item.id === chosen.Get()) || running[0];
         if (known) choose(known.id);
@@ -205,20 +207,33 @@ module.exports = ({ ctx, ui, t, named, changed, folder, ask, shell, entry, side 
         state.had = false;
         move();
         if (open.Get()) task.spawn(() => prepare(true));
-        // A page over the window leaves when the chat gets the keyboard.
-        else if (!Contracts.List("sidebar.page").length) task.defer(() => Composer.Focus());
+        else {
+            // The app ends all movement as the chat gets the keyboard. A page over the window leaves then.
+            const turn = state.turn;
+            task.defer(() => Layout.Focus(REST));
+            task.delay(SEEN, () => {
+                if (turn === state.turn && !Contracts.List("sidebar.page").length) Composer.Focus();
+            });
+        }
         tell();
         changed.Fire();
     }
 
+    /** Those about to end, which are not shown again. @type {Set<string>} */
+    const ending = new Set();
     /** @param {string} id */
     async function close(id) {
         const others = list().filter((item) => item.id !== id);
+        // The app moves nothing after the answer, and ends all movement as it hears that the shell is gone.
+        if (!others.length && open.Get()) {
+            ending.add(id);
+            toggle();
+            await task.wait(SEEN);
+        }
         await Server.RequestAsync("DELETE", `${PTY}/${id}`);
-        if (others.length) {
-            if (chosen.Get() === id) choose(others[others.length - 1].id);
-            focus();
-        } else if (open.Get()) toggle();
+        if (!others.length) return;
+        if (chosen.Get() === id) choose(others[others.length - 1].id);
+        focus();
     }
 
     const COMMAND = "opencode-projects.terminal";
@@ -316,6 +331,8 @@ module.exports = ({ ctx, ui, t, named, changed, folder, ask, shell, entry, side 
         toggle,
         label,
         isOpen: () => open.Get(),
+        /** Belongs over the window, always: the app fades in all there when something like this is added. @param {any} view */
+        rest: (view) => ui.box({ key: "terminal-rest", pin: { left: -12, top: 0 }, w: 1, h: 1 }, [ui.surface({ key: REST, w: 1, h: 1, label: t("terminal.title"), onKeyDown: view.Handler(() => {}) })]),
         /** What the sidebar holds is drawn over the window. */
         isHeld: () => at.held,
         isMoving: () => state.turn > 0,

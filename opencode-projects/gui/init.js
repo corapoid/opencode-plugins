@@ -714,6 +714,7 @@ module.exports = plugin.defineWindow((ctx) => {
             const project = current();
             return ui.box({ w: "full", h: "full" }, [
                 state.row > SKIP ? shell.cover(view, wide(), t("action.sidebar")) : null,
+                terminal.rest(view),
                 isDeep() ? ui.box({ key: "low", enter: SUDDEN, exit: "none", pin: { left: START, top: SIDEBAR.above + taken("sidebar.section") + 3 }, w: state.row, h: deep() }, [
                     view.Memo("low", listVersion(deep()), () => ui.col({ key: "projects-low", enter: SUDDEN, exit: "none", w: "full", h: deep(), gap: 10, scrollY: true, role: "list", label: t("list.title") }, listOf(view))),
                 ]) : null,
@@ -835,7 +836,8 @@ module.exports = plugin.defineWindow((ctx) => {
             return view.Memo("projects", `${listVersion(space)}:${place}:${low}`, () => {
                 const now = current();
                 const alone = fits();
-                return ui.box({ w: "full", mt: 3 + ROW }, [
+                // The app leaves out of its sum that the menu moves all up, so that is taken off here.
+                return ui.box({ w: "full", mt: 3 + ROW, mb: -ROW - SIDEBAR.gap }, [
                     ruler(view),
                     // Below the last row of the other plugins, or the app's own.
                     terminal.row(view, -ROW - (taken("sidebar.section") ? 8 : 10)),
