@@ -1,0 +1,21 @@
+{
+  "account.active.label": "{{login}}, aktywne",
+  "account.expired": "Logowanie nie działa. Uruchom: gh auth login",
+  "account.expired.short": "Wylogowane",
+  "account.switch.label": "Przełącz na {{login}}",
+  "button.label": "Konto GitHub: {{login}}. Przełącz",
+  "button.none": "Zaloguj do GitHuba",
+  "command.switch": "GitHub: przełącz konto",
+  "error.fixed": "Serwer bierze konto ze zmiennej środowiskowej, więc nie da się go tu przełączyć.",
+  "error.no_gh": "Nie znaleziono GitHub CLI (gh) na serwerze.",
+  "error.old_gh": "GitHub CLI jest za stare. Zaktualizuj je.",
+  "error.silent": "Serwer nie odpowiedział.",
+  "error.unknown": "To konto nie jest już zalogowane.",
+  "loading": "Wczytywanie…",
+  "note.add": "Aby dodać konto, uruchom „gh auth login” w terminalu.",
+  "note.fixed": "Serwer bierze konto ze zmiennej {{name}}, więc nie da się go tu przełączyć.",
+  "note.none": "Żadne konto nie jest zalogowane. Uruchom „gh auth login” w terminalu.",
+  "switch.done": "Konto GitHub: {{login}}",
+  "switch.failed": "Nie przełączono konta",
+  "title": "Konto GitHub"
+}

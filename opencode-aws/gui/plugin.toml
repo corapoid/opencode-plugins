@@ -1,0 +1,8 @@
+#:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
+id = "opencode-aws"
+name = "AWS accounts"
+version = "0.1.0"
+contract = "1.22"
+entry = "init.js"
+description = "The AWS accounts of this machine: which have a working session, how long it lasts, and a login"
+capabilities = ["server-rpc", "terminal"]

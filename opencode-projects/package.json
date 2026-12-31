@@ -1,0 +1,24 @@
+{
+  "name": "opencode-projects",
+  "version": "0.5.0",
+  "description": "A list of projects in the sidebar of OpenCode Desktop. A project opens as its chat beside its sessions and what they made, and can have several repositories and instructions of its own.",
+  "type": "module",
+  "license": "MIT",
+  "displayName": "Projects",
+  "opencode": {
+    "icon": "./gui/icons/project.svg",
+    "locales": { "pl": { "title": "Projekty", "description": "Lista projektów w panelu bocznym. Projekt otwiera się jako czat obok listy sesji i ich artefaktów." } }
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./gui-experimental": "./gui/plugin.toml"
+  },
+  "files": ["src", "gui", "README.md"],
+  "scripts": {
+    "typecheck": "tsc --noEmit && tsc -p gui/tsconfig.json --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": { "@opencode/plugin": "2.6.7" },
+  "peerDependencies": { "effect": "^4.0.0" },
+  "devDependencies": { "@types/bun": "latest", "effect": "4.1.0", "typescript": "^5.9.0" }
+}

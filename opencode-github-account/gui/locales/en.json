@@ -1,0 +1,21 @@
+{
+  "account.active.label": "{{login}}, active",
+  "account.expired": "Sign-in doesn't work. Run: gh auth login",
+  "account.expired.short": "Signed out",
+  "account.switch.label": "Switch to {{login}}",
+  "button.label": "GitHub account: {{login}}. Switch",
+  "button.none": "Sign in to GitHub",
+  "command.switch": "GitHub: Switch account",
+  "error.fixed": "The server takes its account from an environment variable, so it can't be switched here.",
+  "error.no_gh": "GitHub CLI (gh) was not found on the server.",
+  "error.old_gh": "GitHub CLI is too old. Update it.",
+  "error.silent": "The server did not answer.",
+  "error.unknown": "This account is no longer signed in.",
+  "loading": "Loading…",
+  "note.add": "To add an account, run “gh auth login” in a terminal.",
+  "note.fixed": "The server takes the account from {{name}}, so it can't be switched here.",
+  "note.none": "No account is signed in. Run “gh auth login” in a terminal.",
+  "switch.done": "GitHub account: {{login}}",
+  "switch.failed": "The account was not switched",
+  "title": "GitHub account"
+}

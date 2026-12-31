@@ -1,0 +1,24 @@
+{
+  "name": "opencode-plugins",
+  "version": "0.1.2",
+  "description": "A page with all plugins, connectors and skills of OpenCode Desktop. Adds new ones from a link to a repository, an npm package, an archive or a folder.",
+  "type": "module",
+  "license": "MIT",
+  "displayName": "Plugins",
+  "opencode": {
+    "icon": "./gui/icons/puzzle.svg",
+    "locales": { "pl": { "title": "Wtyczki", "description": "Strona ze wszystkimi wtyczkami, konektorami i umiejętnościami, na której dodasz też nowe." } }
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./gui-experimental": "./gui/plugin.toml"
+  },
+  "files": ["src", "gui", "README.md"],
+  "scripts": {
+    "typecheck": "tsc --noEmit && tsc -p gui/tsconfig.json --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": { "@opencode/plugin": "2.6.7" },
+  "peerDependencies": { "effect": "^4.0.0" },
+  "devDependencies": { "@types/bun": "latest", "effect": "4.1.0", "typescript": "^5.9.0" }
+}

@@ -1,0 +1,25 @@
+{
+  "name": "opencode-aws",
+  "version": "0.1.1",
+  "description": "Shows which AWS accounts of this machine have a working session, how long it lasts, and logs in to them from OpenCode.",
+  "type": "module",
+  "license": "MIT",
+  "displayName": "AWS accounts",
+  "opencode": {
+    "icon": "./gui/tile.svg",
+    "locales": { "pl": { "title": "Konta AWS", "description": "Pokazuje, na których kontach AWS masz aktywną sesję i na jak długo, oraz loguje do nich z poziomu OpenCode." } }
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./rpc": "./src/rpc.ts",
+    "./gui-experimental": "./gui/plugin.toml"
+  },
+  "files": ["src", "gui", "README.md"],
+  "scripts": {
+    "typecheck": "tsc --noEmit && tsc -p gui/tsconfig.json --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": { "@opencode/plugin": "2.6.7" },
+  "peerDependencies": { "effect": "^4.0.0" },
+  "devDependencies": { "@types/bun": "latest", "effect": "4.1.0", "typescript": "^5.9.0" }
+}

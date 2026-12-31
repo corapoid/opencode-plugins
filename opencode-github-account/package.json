@@ -1,0 +1,37 @@
+{
+  "name": "opencode-github-account",
+  "version": "0.1.6",
+  "description": "Shows the active GitHub account of opencode with its avatar, and switches between the accounts signed in to GitHub CLI.",
+  "type": "module",
+  "license": "MIT",
+  "displayName": "GitHub account",
+  "opencode": {
+    "icon": "./gui/icons/github.svg",
+    "locales": { "pl": { "title": "Konto GitHub", "description": "Pokazuje aktywne konto GitHub z awatarem i przełącza między kontami zalogowanymi w GitHub CLI." } }
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./rpc": "./src/rpc.ts",
+    "./gui-experimental": "./gui/plugin.toml"
+  },
+  "files": [
+    "src",
+    "gui",
+    "README.md"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit && tsc -p gui/tsconfig.json --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@opencode/plugin": "2.6.7"
+  },
+  "peerDependencies": {
+    "effect": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "effect": "4.1.0",
+    "typescript": "^5.9.0"
+  }
+}
