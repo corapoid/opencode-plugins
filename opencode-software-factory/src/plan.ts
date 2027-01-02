@@ -7,7 +7,7 @@ export type Job = {
   issue?: number
   worker?: string
   pr?: number
-  reviewed?: boolean
+  reviewedHead?: string
   note?: string
   session?: string
   retries?: number
@@ -88,12 +88,43 @@ export function quality(checks: { name: string; conclusion: string }[]) {
     )
   )
 }
-export function safe(files: string[], labels: string[]) {
+export type Policy = { paths: string[]; label: string; maxFiles: number; copilot: "detect" | "required" }
+export const defaults: Policy = { paths: ["README.md", "docs/"], label: "", maxFiles: 20, copilot: "detect" }
+export function parsePolicy(input: Policy): Policy {
+  if (
+    !input ||
+    !Array.isArray(input.paths) ||
+    !input.paths.length ||
+    input.paths.length > 30 ||
+    input.paths.some(
+      (p) =>
+        typeof p !== "string" ||
+        !p ||
+        p.length > 180 ||
+        !/^([\w-][\w.-]*\/)*[\w-][\w.-]*\/?$/.test(p) ||
+        p.includes(".."),
+    )
+  )
+    throw Error("Use relative files or folders ending in /, separated by commas")
+  if (!Number.isInteger(input.maxFiles) || input.maxFiles < 1 || input.maxFiles > 100) throw Error("Choose 1–100 files")
+  if (typeof input.label !== "string" || !/^[\w.:\- ]{0,50}$/.test(input.label) || input.label !== input.label.trim())
+    throw Error("Invalid PR label")
+  if (!["detect", "required"].includes(input.copilot)) throw Error("Invalid Copilot mode")
+  return { paths: [...new Set(input.paths)], label: input.label, maxFiles: input.maxFiles, copilot: input.copilot }
+}
+export function safe(files: string[], labels: string[], policy: Policy = defaults) {
   return (
     labels.includes("easy-to-undo") &&
     !labels.includes("hard-to-undo") &&
     files.length > 0 &&
-    files.length <= 20 &&
-    files.every((f) => /^(README\.md|docs\/[\w/-]+\.md)$/.test(f))
+    (!policy.label || labels.includes(policy.label)) &&
+    files.length <= policy.maxFiles &&
+    files.every(
+      (f) =>
+        !/(^|\/)(\.|api(?:\/|\.|$)|migrations?(?:\/|\.|$)|schema(?:\/|\.|$))|\.sql$|\\/i.test(f) &&
+        policy.paths.some((p) =>
+          p === "docs/" ? /^docs\/[\w/-]+\.md$/.test(f) : p.endsWith("/") ? f.startsWith(p) : p === f,
+        ),
+    )
   )
 }

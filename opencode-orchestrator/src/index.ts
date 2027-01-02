@@ -83,10 +83,11 @@ export default Plugin.define({
         await engine.merge(id)
         return { id }
       },
+      beforeReview: ({id,head,required})=>engine.beforeReview(id,head,required),
       review: async (input) => {
         const worker = await engine.store.worker(input.id)
         if (!worker) throw new Refusal("gone", "There is no such worker.")
-        return { id: (await engine.startReview({ orchestrator: worker.orchestrator, subject: worker.id })).id }
+        return { id: (await engine.startReview({ orchestrator: worker.orchestrator, subject: worker.id,head:input.head })).id }
       },
       issues: async (input) => {
         const { state, after } = input

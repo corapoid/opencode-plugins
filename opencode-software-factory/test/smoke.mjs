@@ -54,6 +54,10 @@ esac`,
       }
     }
     assert.equal((await rpc.pilot({ action: "status" }, opts)).mode, "manual")
+    const policy = { paths: ["src/ui/"], label: "factory:merge", maxFiles: 8, copilot: "required" }
+    assert.ok((await rpc.configure({ ...policy, paths: ["../"] }, opts)).failure)
+    await rpc.configure(policy, opts)
+    assert.deepEqual((await rpc.pilot({ action: "status" }, opts)).policy, policy)
     const enabled = await rpc.pilot({ action: "supervised" }, opts)
     assert.equal(enabled.mode, "supervised", enabled.failure)
     for (let i = 0; i < 30; i++) {

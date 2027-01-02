@@ -21,6 +21,27 @@ module.exports = plugin.defineWindow((ctx) => {
   const title = ctx.CreateEditor()
   const details = ctx.CreateEditor()
   const filter = ctx.CreateEditor()
+  const allowedPaths = ctx.CreateEditor()
+  const extraLabel = ctx.CreateEditor()
+  const fileLimit = ctx.CreateEditor()
+  let copilot = "detect",
+    settingsOpen = false
+  const policyDraft = () => ({
+    paths: allowedPaths
+      .Text()
+      .split(",")
+      .map((s) => s.trim()),
+    label: extraLabel.Text().trim(),
+    maxFiles: Number(fileLimit.Text()),
+    copilot,
+  })
+  const changedPolicy = () =>
+    settingsOpen &&
+    pilot &&
+    (pilot.policy.paths.join(",") !== policyDraft().paths.join(",") ||
+      pilot.policy.label !== policyDraft().label ||
+      pilot.policy.maxFiles !== policyDraft().maxFiles ||
+      pilot.policy.copilot !== copilot)
   filter.Changed.Connect(update)
   let runtime = "OpenCode",
     composing = false,
@@ -82,8 +103,15 @@ module.exports = plugin.defineWindow((ctx) => {
     })
   }
   async function load() {
-    if (tab === "Pilot") pilot = await rpc("pilot", { action: "status" })
-    else if (tab === "Board") board = await rpc("board", {})
+    if (settingsOpen || tab === "Pilot") {
+      pilot = await rpc("pilot", { action: "status" })
+      if (settingsOpen) {
+        allowedPaths.SetText(pilot.policy.paths.join(", "))
+        extraLabel.SetText(pilot.policy.label)
+        fileLimit.SetText(String(pilot.policy.maxFiles))
+        copilot = pilot.policy.copilot
+      }
+    } else if (tab === "Board") board = await rpc("board", {})
     else if (tab === "Runs") workers = (await rpc("list", {}, fleet)).workers
     else data = await rpc("catalog", {})
   }
@@ -94,6 +122,7 @@ module.exports = plugin.defineWindow((ctx) => {
     directory = dir
     data = {}
     tab = "Flow"
+    settingsOpen = false
     composing = false
     notice = ""
     busy = false
@@ -105,10 +134,20 @@ module.exports = plugin.defineWindow((ctx) => {
   /** @param {()=>Promise<void>} next */
   async function leave(next) {
     const mine = generation
+    if (
+      changedPolicy() &&
+      !(await dialog.ConfirmAsync({
+        title: "Discard settings?",
+        body: "Unsaved merge and review rules will be lost.",
+        confirmLabel: "Discard",
+      }))
+    )
+      return
     if (dirty() && !(await dialog.ConfirmAsync({ title: "Discard changes?", body: doc.path, confirmLabel: "Discard" })))
       return
     if (mine !== generation) return
     doc = null
+    settingsOpen = false
     await next()
   }
   /** @param {string} path */
@@ -152,6 +191,7 @@ module.exports = plugin.defineWindow((ctx) => {
   }
   /** @param {any} view @param {number} width */
   function content(view, width) {
+    const openSettings = !settingsOpen
     const compact = width < 460
     const pad = compact ? 12 : 22
     /** @param {string} text @param {()=>void} action */
@@ -271,7 +311,7 @@ module.exports = plugin.defineWindow((ctx) => {
             execute("start", { agent: path.split("/")[2].slice(0, -3), text: goal.Text() }, "Start session", factory)
           }),
         )
-    } else if (tab === "Flow") {
+    } else if (!settingsOpen && tab === "Flow") {
       const picker = ui.segmented({
         value: runtime,
         showLabels: true,
@@ -302,7 +342,7 @@ module.exports = plugin.defineWindow((ctx) => {
         const open = () => edit(`.${runtime.toLowerCase()}/agents/${id}.md`)
         rows.push(item(names[i], tasks[i], open, id))
       }
-    } else if (tab === "Skills") {
+    } else if (!settingsOpen && tab === "Skills") {
       rows.push(
         ui.field({
           editor: filter,
@@ -320,7 +360,7 @@ module.exports = plugin.defineWindow((ctx) => {
       for (const path of matches)
         rows.push(item("/" + path.split("/")[2], path.split("/")[0] + "/skills", () => edit(path)))
       if (!matches.length && !busy) rows.push(hint("No matching project skills."))
-    } else if (tab === "Pilot") {
+    } else if (settingsOpen || tab === "Pilot") {
       /** @param {string} action @param {string} label */
       const control = (action, label, primary = false) =>
         button(
@@ -328,12 +368,14 @@ module.exports = plugin.defineWindow((ctx) => {
           () => {
             const mine = generation
             run(async () => {
+              if (changedPolicy() && ["auto", "supervised", "resume"].includes(action))
+                throw Error("Save settings before enabling Autopilot.")
               const warning =
                 action === "stop"
                   ? "Stop assigned workers and retire this run. Issues and PRs stay on GitHub."
                   : action === "manual" || action === "pause"
                     ? "Stop dispatch. Active workers continue."
-                    : `Watch your own issues labelled factory:autopilot. Creates issues, runs agents with project permissions and publishes PRs. Model usage may cost money. ${action === "auto" || (action === "resume" && pilot.mode === "auto") ? "Eligible documentation PRs can merge automatically." : "Merges require confirmation."}`
+                    : `Watch your own issues labelled factory:autopilot. Creates issues, runs agents with project permissions and publishes PRs. Model usage may cost money. ${action === "auto" || (action === "resume" && pilot.mode === "auto") ? "Automatic merge for: " + pilot.policy.paths.join(", ") + " · up to " + pilot.policy.maxFiles + " files · easy-to-undo " + pilot.policy.label : "Merges require confirmation."}`
               if (
                 !(await dialog.ConfirmAsync({
                   title: label,
@@ -350,12 +392,13 @@ module.exports = plugin.defineWindow((ctx) => {
         )
       if (pilot) {
         const current = pilot.run
+        if (settingsOpen) rows.push(heading("Software Factory settings"), hint(directory))
         rows.push(
           heading(
             `Autopilot  ·  ${pilot.mode === "manual" ? "Off" : pilot.paused ? "Paused" : pilot.running ? "Working" : "Watching"}`,
           ),
           ui.text(
-            "Add factory:autopilot to a GitHub issue you authored. Up to four builders. Supervised waits for your merge; Auto can merge approved documentation.",
+            "Label your issue factory:autopilot. Supervised requires a human merge. Auto applies the saved PR rules.",
             { wrap: true, size: 12, color: "text-weak" },
           ),
           ui.row({ gap: 6, my: 8 }, [
@@ -371,7 +414,65 @@ module.exports = plugin.defineWindow((ctx) => {
               control("stop", "Stop run"),
             ]),
           )
-        if (current) {
+        if (settingsOpen) {
+          /** @param {string} text */
+          const note = (text) => ui.text(text, { wrap: true, size: 12, color: "text-weak" })
+          rows.push(
+            section("Automatic merge · Pilot PRs"),
+            note(
+              "All files must match. Separate exact paths or directory prefixes ending in / with commas. docs/ permits Markdown only.",
+            ),
+            field(allowedPaths, "README.md, docs/"),
+            hint("Additional required label"),
+            field(extraLabel, "Optional, e.g. factory:merge"),
+            hint("Maximum changed files · 1–100"),
+            field(fileLimit, "20"),
+            note(
+              "Requires easy-to-undo, current reviewer approval, clean PR and green typecheck, unit, integration and E2E checks. Hard-to-undo, deletions, renames, API and migration paths are excluded.",
+            ),
+            section("GitHub Copilot review"),
+            ui.segmented({
+              value: copilot,
+              showLabels: true,
+              items: [
+                { id: "detect", label: "Detect on PR" },
+                { id: "required", label: "Always request" },
+              ],
+              onChange: view.Handler((/** @type {any} */ e) => {
+                if (!busy) {
+                  copilot = e.value
+                  update()
+                }
+              }),
+            }),
+            note(
+              "Detect follows Copilot requests and reviews on the PR. Always request also starts the first review. Each new commit needs a fresh result.",
+            ),
+            ui.row({ mt: 12, gap: 8 }, [
+              button(
+                "Save settings",
+                () => {
+                  const mine = generation,
+                    draft = policyDraft()
+                  run(async () => {
+                    if (
+                      !(await dialog.ConfirmAsync({
+                        title: "Save project settings?",
+                        body: `${directory}\n\nAllowed: ${draft.paths.join(", ")}\nUp to ${draft.maxFiles} files · easy-to-undo ${draft.label}\nCopilot: ${draft.copilot}\nChanges apply to open Pilot PRs.`,
+                        confirmLabel: "Save",
+                      })) ||
+                      mine !== generation
+                    )
+                      return
+                    pilot = await rpc("configure", draft)
+                    notice = "Settings saved"
+                  })
+                },
+                true,
+              ),
+            ]),
+          )
+        } else if (current) {
           const jobs = current.jobs
           const done = jobs.filter((/** @type {any} */ j) => j.state === "merged").length
           rows.push(section(`#${current.parent}  ·  ${done}/${jobs.length} merged`), heading(current.title))
@@ -388,8 +489,10 @@ module.exports = plugin.defineWindow((ctx) => {
           }
           if (current.summary) rows.push(section("Retrospective"), ui.text(current.summary, { wrap: true, size: 12 }))
         }
-        rows.push(section("Activity · UTC"))
-        for (const entry of pilot.log) rows.push(ui.text(entry, { wrap: true, size: 12, color: "text-weak" }))
+        if (!settingsOpen) {
+          rows.push(section("Activity · UTC"))
+          for (const entry of pilot.log) rows.push(ui.text(entry, { wrap: true, size: 12, color: "text-weak" }))
+        }
       }
     } else if (tab === "Board") {
       rows.push(
@@ -462,24 +565,46 @@ module.exports = plugin.defineWindow((ctx) => {
         ui.icon(`${factory}:factory`, { size: 18, color: "text-strong" }),
         ui.text("Factory", { size: 17, weight: "medium", color: "text-strong" }),
         ui.col({ grow: 1, minW: 0 }, [hint(directory.split(/[\\/]/).filter(Boolean).pop() || directory)]),
-        button("Refresh", () => run(() => leave(load))),
-      ]),
-      ui.tabs({
-        size: "small",
-        value: tab,
-        items: ["Flow", "Skills", "Board", "Runs", "Pilot"].map((id) => ({ id, label: id })),
-        onChange: view.Handler((/** @type {any} */ e) =>
+        button(settingsOpen ? "Done" : "Settings", () =>
           run(() =>
             leave(async () => {
-              tab = e.value
+              settingsOpen = openSettings
+              if (settingsOpen) pilot = null
               await load()
             }),
           ),
         ),
-      }),
+        settingsOpen ? null : button("Refresh", () => run(() => leave(load))),
+      ]),
+      settingsOpen
+        ? null
+        : ui.tabs({
+            size: "small",
+            value: tab,
+            items: ["Flow", "Skills", "Board", "Runs", "Pilot"].map((id) => ({ id, label: id })),
+            onChange: view.Handler((/** @type {any} */ e) =>
+              run(() =>
+                leave(async () => {
+                  tab = e.value
+                  await load()
+                }),
+              ),
+            ),
+          }),
       ui.divider(),
       busy || notice ? ui.text(busy ? "Working…" : notice, { size: 12, wrap: true, color: "text-weak" }) : null,
-      ui.col({ key: doc?.path || tab, grow: 1, minH: 0, scrollY: true, gap: doc ? 10 : 2, w: "full", pb: 18 }, rows),
+      ui.col(
+        {
+          key: settingsOpen ? "settings" : doc?.path || tab,
+          grow: 1,
+          minH: 0,
+          scrollY: true,
+          gap: doc || settingsOpen ? 10 : 2,
+          w: "full",
+          pb: 18,
+        },
+        rows,
+      ),
     ])
   }
   ctx.AddPanel({
@@ -516,9 +641,9 @@ module.exports = plugin.defineWindow((ctx) => {
       ),
   })
   server.OnEvent(`rpc.${fleet}.updated`).Connect(() => {
-    if (tab === "Runs" && !busy) run(load)
+    if (!settingsOpen && tab === "Runs" && !busy) run(load)
   })
   server.OnEvent(`rpc.${factory}.pilot`).Connect(() => {
-    if (tab === "Pilot" && !busy) run(load)
+    if (!settingsOpen && tab === "Pilot" && !busy) run(load)
   })
 })

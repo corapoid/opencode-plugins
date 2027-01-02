@@ -30,6 +30,9 @@ else if (command === "api graphql" && /\bissues?\(/.test(field("query"))) {
   print({ data: { repository: number
     ? { pullRequest: state.prs.find((pr) => pr.number === Number(number)) ?? null }
     : { pullRequests: { nodes: state.prs.filter((pr) => pr.headRefName === field("branch")) } } } })
+} else if (command === "pr edit" && args.includes("--add-reviewer") && args.includes("@copilot")) {
+  state.requests = (state.requests || 0) + 1
+  save()
 } else if (command === "pr create") {
   const branch = git("branch", "--show-current")
   const number = state.prs.length + 1

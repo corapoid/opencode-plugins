@@ -10,7 +10,9 @@ const FIELDS = `
     ... on CheckRun { name conclusion status detailsUrl }
     ... on StatusContext { context state targetUrl }
   } } } } } }
-  reviewThreads(first: 100) { nodes { id isResolved isOutdated path line
+  reviewRequests(first: 100) { pageInfo { hasNextPage } nodes { requestedReviewer { __typename ... on Bot { login } } } }
+  reviews(last: 100) { pageInfo { hasPreviousPage } nodes { state author { login __typename } commit { oid } } }
+  reviewThreads(first: 100) { pageInfo { hasNextPage } nodes { id isResolved isOutdated path line
     comments(last: 20) { nodes { id body url authorAssociation author { login __typename } } } } }
   latestReviews(first: 50) { nodes { id state body url authorAssociation author { login __typename } } }
 `
@@ -43,6 +45,24 @@ export function parsePullURL(url: string) {
   return match ? { owner: match[1]!, name: match[2]!, number: Number(match[3]) } : undefined
 }
 
+const isCopilot = (author?: {login?: string; __typename?: string}) =>
+  author?.__typename === "Bot" && /^(copilot-pull-request-reviewer|copilot)(\[bot\])?$/i.test(author.login ?? "")
+
+function copilotReview(node: any): PullRequest["copilot"] {
+  if (node.reviewRequests?.pageInfo?.hasNextPage) return "blocked"
+  if (node.reviewRequests?.nodes?.some((r:any)=>isCopilot(r?.requestedReviewer))) return "waiting"
+  const reviews = (node.reviews?.nodes ?? []).filter((r:any)=>isCopilot(r?.author))
+  const last = reviews.findLast((r:any)=>r.commit?.oid===node.headRefOid)
+  if (last?.state==="PENDING") return "waiting"
+  if (last?.state==="CHANGES_REQUESTED") return "blocked"
+  if (last?.state==="COMMENTED"||last?.state==="APPROVED") return "complete"
+  if (reviews.length) return "request"
+  return node.reviews?.pageInfo?.hasPreviousPage ? "blocked" : "absent"
+}
+export function copilotStatus(pr: PullRequest, required=false) {
+  const status=pr.copilot??"absent"
+  return required && status==="absent" ? "request" : status
+}
 export function parsePull(node: any, trustedBots: readonly string[]): PullRequest {
   const author = node.author?.login ?? "ghost"
   const rollup = node.commits?.nodes?.[0]?.commit?.statusCheckRollup
@@ -81,6 +101,8 @@ export function parsePull(node: any, trustedBots: readonly string[]): PullReques
     .filter((item: any) => item.state === "CHANGES_REQUESTED" && trusted(item))
     .map((item: any) => ({ id: item.id, author: item.author?.login ?? "ghost", body: item.body ?? "", url: item.url }))
   return {
+    copilot: copilotReview(node),
+    unresolved: !!node.reviewThreads?.pageInfo?.hasNextPage || !!node.reviewThreads?.nodes?.some((t:any)=>!t.isResolved && !t.isOutdated),
     number: node.number,
     url: node.url,
     title: node.title,
@@ -133,6 +155,9 @@ export function makeGitHub(run: Run, options: { readonly gh: string; readonly tr
     return result.data?.repository
   }
   return {
+    async requestCopilot(cwd:string, url:string) {
+      await gh(cwd,["pr","edit",url,"--add-reviewer","@copilot"])
+    },
     async repo(cwd: string): Promise<Repo> {
       const data = JSON.parse(await gh(cwd, ["repo", "view", "--json", "owner,name"]).catch((error) => {
         const { message } = error as Error

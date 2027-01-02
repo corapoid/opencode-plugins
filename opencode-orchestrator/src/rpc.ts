@@ -27,7 +27,8 @@ export const Fleet = Rpc.define({
       input: { ...byID, properties: { ...byID.properties, head: { type: "string", minLength: 1 } }, required: ["id", "head"] },
       output: started, errors,
     },
-    review: { input: byID, output: started, errors },
+    beforeReview:{input:{...byID,properties:{...byID.properties,head:{type:"string"},required:{type:"boolean"}},required:["id","head","required"]},output:{type:"object"},errors},
+    review: { input: {...byID,properties:{...byID.properties,head:{type:"string"}}}, output: started, errors },
     issues: {
       input: {
         type: "object",

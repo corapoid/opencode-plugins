@@ -42,6 +42,7 @@
   "error.login": "GitHub CLI na serwerze nie jest zalogowane. Uruchom tam „gh auth login”.",
   "error.no_repo": "Ten projekt nie ma repozytorium na GitHubie.",
   "error.not_open": "#{{number}} nie jest już otwarty.",
+  "error.copilot": "Trwa oczekiwanie na review Copilota dla ostatniego commitu. Sprawdź prośbę na GitHubie.",
   "error.not_ready": "#{{number}} nie jest jeszcze gotowy do scalenia.",
   "error.program": "Nie znaleziono programu „{{name}}” w PATH serwera.",
   "error.remote": "To repozytorium nie ma zdalnego „origin”, więc workery nie otworzą PR-ów.",

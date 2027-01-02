@@ -3,12 +3,21 @@ import { Rpc } from "@opencode/plugin/rpc"
 import { availableParallelism, freemem, loadavg } from "node:os"
 import { createHash } from "node:crypto"
 import { initial, log, tick, type Card, type State, type PilotIO } from "./pilot.ts"
+import { defaults, parsePolicy, type Policy } from "./plan.ts"
 
 const method = { input: { type: "object" }, output: { type: "object" } } as const
 const fleetRpc = Rpc.define({
   id: "opencode-orchestrator",
   events: {},
-  methods: { list: method, startIssue: method, review: method, mergeReviewed: method, stop: method, retry: method },
+  methods: {
+    list: method,
+    startIssue: method,
+    beforeReview: method,
+    review: method,
+    mergeReviewed: method,
+    stop: method,
+    retry: method,
+  },
 })
 const trigger = "factory:autopilot"
 type Issue = {
@@ -49,6 +58,7 @@ export async function runner(ctx: Plugin.Context, gh: Gh, notify: () => void) {
   }
   const view = () => ({
     ...state,
+    policy: state.policy ?? defaults,
     running,
     run: state.run ? { ...state.run, jobs: state.run.jobs.map(({ body, ...job }) => job) } : null,
   })
@@ -146,8 +156,13 @@ export async function runner(ctx: Plugin.Context, gh: Gh, notify: () => void) {
           (await fleet.startIssue({ number: issue, factoryModel: `${model.providerID}/${model.id}` })) as { id: string }
         ).id
       },
-      review: async (id) => {
-        await fleet.review({ id })
+      beforeReview: async (id, head, required) => {
+        const result = (await fleet.beforeReview({ id, head, required })) as { wait: string }
+        if (typeof result.wait !== "string") throw Error("Update Orchestrator to 0.3.0")
+        return result.wait
+      },
+      review: async (id, head) => {
+        await fleet.review({ id, head })
       },
       delivered: async (n) => {
         const pr = JSON.parse(await api(`pulls/${n}`))
@@ -305,6 +320,23 @@ export async function runner(ctx: Plugin.Context, gh: Gh, notify: () => void) {
     return view()
   }
   return {
+    configure: async (input: Policy) => {
+      if (changing || running) throw Error("Wait for this cycle or pause Pilot first")
+      const policy = parsePolicy(input)
+      changing = true
+      const previous = state.policy
+      try {
+        state.policy = policy
+        log(state, "Saved review and merge settings")
+        await commit()
+        return view()
+      } catch (e) {
+        state.policy = previous
+        throw e
+      } finally {
+        changing = false
+      }
+    },
     control: async (action: string) => {
       if (action === "status") return view()
       if (changing) throw Error("Another mode change is in progress")

@@ -1,8 +1,9 @@
-import { available, parsePlan, quality, safe, type Job } from "./plan.ts"
+import { available, defaults, parsePlan, quality, safe, type Job, type Policy } from "./plan.ts"
 
 export type Mode = "manual" | "supervised" | "auto"
 export type State = {
   mode: Mode
+  policy?: Policy
   paused: boolean
   log: string[]
   finished: number[]
@@ -44,11 +45,10 @@ export type PilotIO = {
   retry: (id: string) => Promise<void>
   cards: () => Promise<Card[]>
   launch: (issue: number) => Promise<string>
-  review: (id: string) => Promise<void>
+  beforeReview: (id: string, head: string, required: boolean) => Promise<string>
+  review: (id: string, head: string) => Promise<void>
   delivered?: (pr: number) => Promise<boolean>
-  inspect: (
-    pr: number,
-  ) => Promise<{
+  inspect: (pr: number) => Promise<{
     head: string
     files: string[]
     labels: string[]
@@ -156,18 +156,20 @@ export async function tick(s: State, io: PilotIO) {
       log(s, `Merged #${job.issue}`)
       continue
     }
-    if (
-      !card.pr ||
-      !card.head ||
-      card.reviewer ||
-      card.pr.ci !== "passing" ||
-      !["mergeable", "review_pending", "approved"].includes(card.status)
-    )
+    if (!card.pr || !card.head || card.column === "done" || card.status === "draft") continue
+    const policy = s.policy ?? defaults
+    const wait = await io.beforeReview(card.id, card.head, policy.copilot === "required")
+    if (!io.active()) return
+    if (wait) {
+      job.note = wait
       continue
-    if (card.reviewedHead) job.reviewed = true
-    if (!job.reviewed) {
-      await io.review(card.id)
-      job.reviewed = true
+    }
+    if (card.reviewer || card.pr.ci !== "passing" || !["mergeable", "review_pending", "approved"].includes(card.status))
+      continue
+    if (card.reviewedHead === card.head) job.reviewedHead = card.head
+    if (job.reviewedHead !== card.head) {
+      await io.review(card.id, card.head)
+      job.reviewedHead = card.head
       log(s, `Review PR #${card.pr.number}`)
       await io.commit()
       continue
@@ -175,7 +177,7 @@ export async function tick(s: State, io: PilotIO) {
     job.note = "Awaiting human approval"
     if (merged || s.mode !== "auto" || card.approvedHead !== card.head || card.status !== "mergeable") continue
     const pr = await io.inspect(card.pr.number)
-    if (!io.active() || !pr.clean || pr.head !== card.head || !safe(pr.files, pr.labels) || !quality(pr.checks))
+    if (!io.active() || !pr.clean || pr.head !== card.head || !safe(pr.files, pr.labels, policy) || !quality(pr.checks))
       continue
     await io.merge(card.id, card.head)
     merged = true

@@ -42,6 +42,7 @@
   "error.login": "GitHub CLI is not signed in on the server. Run “gh auth login” there.",
   "error.no_repo": "This project has no repository on GitHub.",
   "error.not_open": "#{{number}} is no longer open.",
+  "error.copilot": "Waiting for Copilot review of the latest commit. Check the request on GitHub.",
   "error.not_ready": "#{{number}} is not ready to merge yet.",
   "error.program": "“{{name}}” was not found on the server's PATH.",
   "error.remote": "This repository has no “origin” remote, so workers can't open PRs.",

@@ -35,6 +35,8 @@ export type CI = "none" | "pending" | "passing" | "failing"
 
 /** What the last poll saw of a pull request. */
 export interface PullRequest {
+  readonly copilot?: "absent" | "request" | "waiting" | "complete" | "blocked"
+  readonly unresolved?: boolean
   readonly number: number
   readonly url: string
   readonly title: string

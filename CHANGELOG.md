@@ -4,6 +4,10 @@ Each plugin has its own version, the one in its `package.json`. The newest is fi
 
 ## opencode-software-factory
 
+### 0.4.0 - 2027-01-02
+
+- Added project settings for Autopilot, PR paths, extra label, file limit and Copilot review mode. Pilot checks each new commit before review and merge.
+
 ### 0.3.0 - 2027-01-02
 
 - Added opt-in Pilot: GitHub monitoring, sub-issues, dependency scheduling, recovery, review and documentation merge gates, CI acceptance, retrospectives and a headless runner.
@@ -77,6 +81,10 @@ Each plugin has its own version, the one in its `package.json`. The newest is fi
 - First version: a list of projects in the sidebar, and a panel with the project's sessions and the session's artifacts.
 
 ## opencode-orchestrator
+
+### 0.3.0 - 2027-01-02
+
+- Wait for Copilot on the latest commit, request another review when necessary and discard outdated verdicts.
 
 ### 0.2.9 - 2027-01-02
 

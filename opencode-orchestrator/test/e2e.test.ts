@@ -17,7 +17,7 @@ let output = ""
 
 const git = (...args: string[]) => execFileSync("git", args, { cwd: repo, encoding: "utf8", env: { ...process.env, GIT_CONFIG_GLOBAL: path.join(base, "home/.gitconfig") }, stdio: ["ignore", "pipe", "pipe"] }).trim()
 const gh = () => JSON.parse(readFileSync(stateFile, "utf8"))
-const pushed = () => git("ls-remote", "origin", `refs/heads/fleet/${greeter}-add-greeting`).split("\t")[0]
+const pushed = () => git("ls-remote", "origin", `refs/heads/fleet/${greeter}-add-greeting`).split("\t")[0]!
 const editGh = (edit: (state: any) => void) => {
   const state = gh()
   edit(state)
@@ -204,7 +204,16 @@ test("task to merged PR", async () => {
 
   // Review findings go to the worker and are posted.
   const reviewed = pushed()
+  const bot = { login: "copilot-pull-request-reviewer", __typename: "Bot" }
+  const copilot = (oid: string) => ({ author: bot, state: "COMMENTED", commit: { oid } })
+  editGh((s) => { s.prs[0].reviews = { nodes: [copilot(head)] } })
+  const gate = () => rpc("beforeReview", { id: greeter, head: reviewed, required: false })
+  expect((await gate()).wait).toContain("Waiting for Copilot")
   await say("REVIEW IT")
+  await until("review queued behind Copilot", () => model.turns.some(t => t.results.some(r=>r.includes("Copilot"))))
+  expect(gh().requests).toBe(1)
+  editGh((s) => { s.prs[0].reviews.nodes.push(copilot(reviewed)) })
+  expect((await gate()).wait).toBe("")
   await until("review reaches the orchestrator", () => heard("Changes needed."))
   expect(gh().reviews[0]).toMatchObject({ event: "COMMENT", commit_id: reviewed, comments: [{ path: "hello.txt", line: 1 }] })
   expect(model.turns.find((turn) => turn.model === "critic")!.system).toContain("YOU ARE THE CRITIC")
@@ -213,6 +222,8 @@ test("task to merged PR", async () => {
   expect(model.turns.some((turn) => turn.model === "critic" && turn.results[0]?.includes("A fleet reviewer may not do this"))).toBe(true)
   expect(existsSync(path.join(base, "by-reviewer"))).toBe(false)
   await until("worker handles the review", () => pushed() !== reviewed)
+  expect((await rpc("beforeReview", { id: greeter, head: pushed(), required: false })).wait).toContain("Waiting for Copilot")
+  expect(gh().requests).toBe(2)
   await until("reviewer's worktree is gone", () => git("worktree", "list").split("\n").length === 3)
 
   // A task from GitHub: listed by page, started from the board, and only once.

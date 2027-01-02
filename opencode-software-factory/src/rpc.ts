@@ -7,6 +7,19 @@ export const Factory = Rpc.define({
   id: "opencode-software-factory",
   events: { pilot: { schema: empty } },
   methods: {
+    configure: {
+      input: {
+        ...empty,
+        properties: {
+          paths: { type: "array", items: string },
+          label: string,
+          maxFiles: { type: "integer" },
+          copilot: { type: "string", enum: ["detect", "required"] },
+        },
+        required: ["paths", "label", "maxFiles", "copilot"],
+      },
+      output,
+    },
     pilot: {
       input: {
         ...empty,

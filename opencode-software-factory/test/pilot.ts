@@ -58,6 +58,7 @@ function fixture() {
     },
     link: async () => {},
     cards: async () => cards,
+    beforeReview: async () => "",
     launch: async (issue) => {
       events.push(`launch ${issue}`)
       const id = `w${issue}`
@@ -83,6 +84,16 @@ function fixture() {
   }
   return { state, io, cards, events, checks }
 }
+test("custom merge policy requires all paths and labels, never risky PRs", () => {
+  const policy = { paths: ["src/ui/", "test/"], label: "automerge", maxFiles: 2, copilot: "required" as const }
+  const labels = ["easy-to-undo", "automerge"]
+  assert.ok(safe(["src/ui/view.ts", "test/view.ts"], labels, policy))
+  for (const path of ["src/ui-old/foo", "src/ui/../foo", "src/ui/migrations/schema.sql", "test/api/v1.ts"])
+    assert.ok(!safe([path], labels, policy))
+  assert.ok(!safe(["src/ui/view.ts"], ["easy-to-undo"], policy))
+  assert.ok(!safe(["src/ui/view.ts"], [...labels, "hard-to-undo"], policy))
+  assert.ok(!safe(["test/a", "test/b", "test/c"], labels, policy))
+})
 test("manual idle, recover without duplicates, refill the DAG, require final CI, publish once", async () => {
   const { state, io, cards, events, checks } = fixture()
   await tick(state, io)
@@ -122,6 +133,32 @@ test("review once; only auto merges one approved, unchanged documentation head p
     events.filter((e) => e.startsWith("merge")),
     ["merge w2"],
   )
+})
+test("Copilot blocks each new head without consuming an agent review", async () => {
+  const { state, io, cards, events } = fixture()
+  state.mode = "auto"
+  await tick(state, io)
+  const card = cards[0]!
+  Object.assign(card, { status: "mergeable", pr: { number: 1, ci: "passing" }, head: "one" })
+  let ready = false
+  io.beforeReview = async () => (ready ? "" : "Waiting for Copilot")
+  await tick(state, io)
+  assert.equal(state.run?.jobs[0]?.note, "Waiting for Copilot")
+  ready = true
+  await tick(state, io)
+  card.head = "two"
+  card.approvedHead = "one"
+  ready = false
+  await tick(state, io)
+  assert.deepEqual(
+    events.filter((e) => e.startsWith("review")),
+    ["review w1"],
+  )
+  ready = true
+  await tick(state, io)
+  await tick(state, io)
+  assert.equal(events.filter((e) => e.startsWith("review")).length, 2)
+  assert.ok(!events.some((e) => e.startsWith("merge")))
 })
 test("label removal pauses dispatch, retries stop at cap", async () => {
   const { state, io, cards, events } = fixture()

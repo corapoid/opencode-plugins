@@ -33,6 +33,7 @@ export default Plugin.define({
     let notify = () => {}
     const pilot = await runner(ctx, gh, () => notify())
     const registration = await ctx.rpc.register(Factory, {
+      configure: (input) => attempt(() => pilot.configure(input as import("./plan.ts").Policy)),
       pilot: (input) => attempt(() => pilot.control((input as { action: string }).action)),
       catalog: () => attempt(() => catalog(root)),
       read: (input) => attempt(() => document(root, (input as { path: string }).path)),
