@@ -5,8 +5,18 @@ const string = { type: "string" } as const
 const empty = { type: "object", additionalProperties: false } as const
 export const Factory = Rpc.define({
   id: "opencode-software-factory",
-  events: {},
+  events: { pilot: { schema: empty } },
   methods: {
+    pilot: {
+      input: {
+        ...empty,
+        properties: {
+          action: { type: "string", enum: ["status", "supervised", "auto", "manual", "pause", "resume", "stop"] },
+        },
+        required: ["action"],
+      },
+      output,
+    },
     catalog: { input: empty, output },
     read: { input: { ...empty, properties: { path: string }, required: ["path"] }, output },
     save: {

@@ -66,6 +66,18 @@ export default Plugin.define({
         return { workers: await engine.cards() }
       },
       stop: async (input) => ({ id: (await engine.stop(input.id)).id }),
+      retry: async ({id}) => {
+        const worker=await engine.store.worker(id)
+        if(!worker || worker.ended || worker.activity!=="failed" || worker.kind!=="worker" || worker.waiting.length)
+          throw new Error("Only failed workers can resume")
+        await engine.send(id,"Resume the interrupted ticket. Check previous work and CI before continuing. Do not duplicate a PR.")
+        return {id}
+      },
+      mergeReviewed: async ({id, head}) => {
+        if (!head) throw new Error("Expected reviewed commit")
+        await engine.merge(id, head)
+        return {id}
+      },
       merge: async (input) => {
         const { id } = input
         await engine.merge(id)
@@ -83,8 +95,8 @@ export default Plugin.define({
         return { ...page, issues: page.issues.map(({ body: _, ...issue }) => issue) }
       },
       startIssue: async (input) => {
-        const { number, session } = input
-        return { id: (await engine.startIssue(number, session)).id }
+        const { number, session, factoryModel } = input
+        return { id: (await engine.startIssue(number, session, factoryModel)).id }
       },
       settings: async () => ({ settings: await engine.settings(), ...(await engine.choices()) }),
       saveSettings: async (input) => {

@@ -21,7 +21,12 @@ export const Fleet = Rpc.define({
     /** `lang` is the interface language, for the notices the plugin writes into sessions. */
     list: { input: { type: "object", properties: { lang: { type: "string" } }, additionalProperties: false }, output: list("workers"), errors },
     stop: { input: byID, output: started, errors },
+    retry: { input: byID, output: started, errors },
     merge: { input: byID, output: started, errors },
+    mergeReviewed: {
+      input: { ...byID, properties: { ...byID.properties, head: { type: "string", minLength: 1 } }, required: ["id", "head"] },
+      output: started, errors,
+    },
     review: { input: byID, output: started, errors },
     issues: {
       input: {
@@ -35,7 +40,7 @@ export const Fleet = Rpc.define({
     startIssue: {
       input: {
         type: "object",
-        properties: { number: { type: "integer", minimum: 1 }, session: { type: "string" } },
+        properties: { number: { type: "integer", minimum: 1 }, session: { type: "string" }, factoryModel: { type: "string", minLength: 3 } },
         required: ["number"],
         additionalProperties: false,
       },

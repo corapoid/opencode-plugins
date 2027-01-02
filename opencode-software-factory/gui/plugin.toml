@@ -1,6 +1,6 @@
 id = "opencode-software-factory"
 name = "Software Factory"
-version = "0.2.0"
+version = "0.3.0"
 contract = "1.22"
 entry = "init.js"
 description = "Agents, skills and delivery for the current project"

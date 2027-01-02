@@ -330,10 +330,11 @@ export function makeEngine(ctx: Plugin.Context, options: Options, deps: Deps = {
     return (await ctx.session.create({ title: "Orchestrator", agent: AGENT.orchestrator, ...(model ? { model } : {}), location: { directory: root } })).id
   }
 
-  const startIssue = async (number: number, session?: string) => {
+  const startIssue = async (number: number, session?: string, factoryModel?: string) => {
     const issue = await requireIssue(number)
     const orchestrator = await orchestratorFor(session)
-    const worker = await spawn({ orchestrator, title: issue.title.slice(0, 80), task: issuePrompt(issue, options.publish), issue: number }, issue)
+    const worker = await spawn({ orchestrator, title: issue.title.slice(0, 80), task: issuePrompt(issue, options.publish), issue: number, model:factoryModel }, issue)
+    if(factoryModel) await store.update(worker.id,draft=>void(draft.told.factoryModel=factoryModel))
     await ctx.session
       .synthetic({
         sessionID: orchestrator,
@@ -444,7 +445,7 @@ export function makeEngine(ctx: Plugin.Context, options: Options, deps: Deps = {
       kind: "reviewer",
       orchestrator: input.orchestrator,
       title: `Review #${pr.number}`,
-      model: input.model,
+      model: input.model ?? mine?.told.factoryModel,
       ref: await git.commit(root, pr.head),
       base: pr.base,
       target: { number: pr.number, url: pr.url, head: pr.head, worker: mine?.id },
@@ -483,6 +484,9 @@ export function makeEngine(ctx: Plugin.Context, options: Options, deps: Deps = {
       draft.report = { state: "done", note: `${verdict} ${input.summary}`, at: now() }
     })
     const worker = target.worker ? await store.worker(target.worker) : undefined
+    if (worker) await store.update(worker.id, (draft) => {
+      draft.told.approvedHead = input.verdict === "approve" ? target.head : ""
+    })
     const forward = worker && !worker.ended && !worker.removed && input.verdict === "changes"
     if (forward) {
       await store.update(worker.id, (draft) => {
@@ -505,10 +509,12 @@ export function makeEngine(ctx: Plugin.Context, options: Options, deps: Deps = {
 
   // ---- pull requests ----
 
-  const merge = async (id: string) => {
+  const merge = async (id: string, expectedHead?: string) => {
     const worker = await requireWorker(id)
     if (!worker.pr) throw new Error(`${label(worker)} has no PR.`)
     const pr = await findPull(worker.pr.url)
+    if (expectedHead && (pr.head !== expectedHead || worker.told.approvedHead !== expectedHead || pr.ci !== "passing"))
+      throw new Error("The reviewed commit or CI status changed.")
     if (pr.state !== "open") throw new Refusal("not_open", `${pr.url} is already ${pr.state}.`, { number: pr.number })
     if (!isReady(pr)) throw new Refusal("not_ready", `${pr.url} is not ready to merge: ${blockers(pr)}.`, { number: pr.number })
     await github.merge(root, pr, options.mergeMethod)
@@ -611,7 +617,7 @@ export function makeEngine(ctx: Plugin.Context, options: Options, deps: Deps = {
       return
     }
     const { autoReview, finalCheck } = await settings()
-    if (autoReview && !pr.draft && pr.ci !== "failing" && pr.ci !== "pending" && worker.told.reviewed !== pr.head) {
+    if (autoReview && !worker.told.factoryModel && !pr.draft && pr.ci !== "failing" && pr.ci !== "pending" && worker.told.reviewed !== pr.head) {
       const passes = Number(worker.told.passes ?? 0)
       if (passes < options.maxFixAttempts) {
         await startReview({ orchestrator: worker.orchestrator, subject: worker.id })
@@ -886,6 +892,7 @@ export function makeEngine(ctx: Plugin.Context, options: Options, deps: Deps = {
           ...(worker.kept ? { kept: worker.kept } : {}),
           ...(worker.report ? { note: worker.report.note.slice(0, 300) } : {}),
           ...(worker.issue ? { issue: worker.issue.number, issueUrl: worker.issue.url } : {}),
+          ...(worker.pr ? { head: worker.pr.head, reviewedHead: worker.told.reviewed ?? "", approvedHead: worker.told.approvedHead ?? "" } : {}),
           ...(pr ? { pr: { number: pr.number, url: pr.url, ci: pr.ci } } : {}),
         },
       ]

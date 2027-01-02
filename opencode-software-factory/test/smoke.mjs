@@ -1,4 +1,4 @@
-import { cp, mkdir, mkdtemp, rm, readFile } from "node:fs/promises"
+import { cp, mkdir, mkdtemp, rm, readFile, writeFile } from "node:fs/promises"
 import { execFileSync } from "node:child_process"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -11,9 +11,24 @@ if (!process.argv.includes("--isolated")) {
     await mkdir(plugin, { recursive: true })
     for (const p of ["package.json", "src", "gui"]) await cp(p, join(plugin, p), { recursive: true })
     await mkdir(join(home, "project"))
+    execFileSync("git", ["init", "-q", join(home, "project")])
+    for (const p of ["package.json", "src", "gui"])
+      await cp(join("../opencode-orchestrator", p), join(plugin, "../opencode-orchestrator", p), { recursive: true })
+    await writeFile(
+      join(home, "gh"),
+      `#!/bin/sh
+case "$1 $2" in
+  "repo view") echo '{"url":"https://github.com/test/example","viewerPermission":"ADMIN","nameWithOwner":"test/example","defaultBranchRef":{"name":"main"}}';;
+  "api user") echo tester;;
+  "issue list") echo '[]';;
+  "label create") exit 0;;
+  *) exit 1;;
+esac`,
+      { mode: 0o700 },
+    )
     execFileSync(process.execPath, ["--experimental-strip-types", import.meta.filename, "--isolated"], {
       cwd: join(home, "project"),
-      env: { HOME: home, PATH: process.env.PATH, FACTORY_TEST_HOME: home },
+      env: { HOME: home, PATH: home + ":" + process.env.PATH, FACTORY_TEST_HOME: home },
       stdio: "inherit",
     })
   } finally {
@@ -38,6 +53,18 @@ if (!process.argv.includes("--isolated")) {
         await new Promise((resolve) => setTimeout(resolve, 300))
       }
     }
+    assert.equal((await rpc.pilot({ action: "status" }, opts)).mode, "manual")
+    const enabled = await rpc.pilot({ action: "supervised" }, opts)
+    assert.equal(enabled.mode, "supervised", enabled.failure)
+    for (let i = 0; i < 30; i++) {
+      const state = await rpc.pilot({ action: "status" }, opts)
+      if (!state.running) {
+        assert.match(state.log[0], /Watching/)
+        break
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    }
+    assert.equal((await rpc.pilot({ action: "manual" }, opts)).mode, "manual")
     const path = ".opencode/agents/griller.md"
     const draft = await rpc.read({ path }, opts)
     await rpc.save({ path, version: draft.version, body: "Test prompt" }, opts)

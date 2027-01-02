@@ -3,6 +3,7 @@ import { execFile } from "node:child_process"
 import { promisify } from "node:util"
 import { catalog, document, roles, save } from "./files.ts"
 import { Factory } from "./rpc.ts"
+import { runner } from "./runner.ts"
 
 async function attempt<T>(action: () => Promise<T>) {
   try {
@@ -29,7 +30,10 @@ export default Plugin.define({
         throw Error("GitHub CLI unavailable. Check gh auth status, repository and access.")
       }
     }
-    await ctx.rpc.register(Factory, {
+    let notify = () => {}
+    const pilot = await runner(ctx, gh, () => notify())
+    const registration = await ctx.rpc.register(Factory, {
+      pilot: (input) => attempt(() => pilot.control((input as { action: string }).action)),
       catalog: () => attempt(() => catalog(root)),
       read: (input) => attempt(() => document(root, (input as { path: string }).path)),
       save: (input) =>
@@ -75,6 +79,7 @@ export default Plugin.define({
           return { url: (await gh("issue", "create", "--title", title, "--body", body)).trim() }
         }),
     })
+    notify = () => void registration.events.emit("pilot", {}).catch(() => {})
     await ctx.command.transform((editor) =>
       editor.add({
         name: "factory",
@@ -86,5 +91,6 @@ export default Plugin.define({
         },
       }),
     )
+    return pilot.dispose
   },
 })

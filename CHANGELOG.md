@@ -4,6 +4,10 @@ Each plugin has its own version, the one in its `package.json`. The newest is fi
 
 ## opencode-software-factory
 
+### 0.3.0 - 2027-01-02
+
+- Added opt-in Pilot: GitHub monitoring, sub-issues, dependency scheduling, recovery, review and documentation merge gates, CI acceptance, retrospectives and a headless runner.
+
 ### 0.2.0 - 2027-01-02
 
 - Redesigned the panel with one runtime selector, role icons, compact lists and collapsible file details and issue creation.
@@ -73,6 +77,10 @@ Each plugin has its own version, the one in its `package.json`. The newest is fi
 - First version: a list of projects in the sidebar, and a panel with the project's sessions and the session's artifacts.
 
 ## opencode-orchestrator
+
+### 0.2.9 - 2027-01-02
+
+- Added Factory model selection, interrupted worker retry and reviewed-commit checks for Pilot.
 
 ### 0.2.8 - 2026-12-31
 

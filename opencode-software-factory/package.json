@@ -2,7 +2,7 @@
   "name": "opencode-software-factory",
   "displayName": "Software Factory",
   "description": "Project agents, skills, GitHub tickets and delivery in OpenCode Desktop.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "license": "MIT",
   "type": "module",
   "repository": {
@@ -19,11 +19,15 @@
     "./gui-experimental": "./gui/plugin.toml"
   },
   "files": [
+    "scripts",
     "src",
     "gui",
     "README.md"
   ],
   "scripts": {
+    "runner": "node --experimental-strip-types scripts/runner.mjs",
+    "smoke": "node test/smoke.mjs",
+    "pipeline": "bun test/pipeline.mjs",
     "typecheck": "tsc && tsc -p gui --noEmit",
     "test": "node --experimental-strip-types --test test/*.ts"
   },

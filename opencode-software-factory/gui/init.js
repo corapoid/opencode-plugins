@@ -38,6 +38,8 @@ module.exports = plugin.defineWindow((ctx) => {
   let board = null
   /** @type {any} */
   let workers = null
+  /** @type {any} */
+  let pilot = null
   /** @param {string} method @param {any} input */
   async function rpc(method, input, id = factory) {
     const here = directory
@@ -80,7 +82,8 @@ module.exports = plugin.defineWindow((ctx) => {
     })
   }
   async function load() {
-    if (tab === "Board") board = await rpc("board", {})
+    if (tab === "Pilot") pilot = await rpc("pilot", { action: "status" })
+    else if (tab === "Board") board = await rpc("board", {})
     else if (tab === "Runs") workers = (await rpc("list", {}, fleet)).workers
     else data = await rpc("catalog", {})
   }
@@ -94,7 +97,7 @@ module.exports = plugin.defineWindow((ctx) => {
     composing = false
     notice = ""
     busy = false
-    board = workers = doc = null
+    board = workers = doc = pilot = null
     for (const editor of [body, goal, title, details, filter]) editor.SetText("")
     if (dir) run(load)
     else update()
@@ -317,6 +320,77 @@ module.exports = plugin.defineWindow((ctx) => {
       for (const path of matches)
         rows.push(item("/" + path.split("/")[2], path.split("/")[0] + "/skills", () => edit(path)))
       if (!matches.length && !busy) rows.push(hint("No matching project skills."))
+    } else if (tab === "Pilot") {
+      /** @param {string} action @param {string} label */
+      const control = (action, label, primary = false) =>
+        button(
+          label,
+          () => {
+            const mine = generation
+            run(async () => {
+              const warning =
+                action === "stop"
+                  ? "Stop assigned workers and retire this run. Issues and PRs stay on GitHub."
+                  : action === "manual" || action === "pause"
+                    ? "Stop dispatch. Active workers continue."
+                    : `Watch your own issues labelled factory:autopilot. Creates issues, runs agents with project permissions and publishes PRs. Model usage may cost money. ${action === "auto" || (action === "resume" && pilot.mode === "auto") ? "Eligible documentation PRs can merge automatically." : "Merges require confirmation."}`
+              if (
+                !(await dialog.ConfirmAsync({
+                  title: label,
+                  body: directory + "\n\n" + warning,
+                  confirmLabel: label,
+                })) ||
+                mine !== generation
+              )
+                return
+              pilot = await rpc("pilot", { action })
+            })
+          },
+          primary,
+        )
+      if (pilot) {
+        const current = pilot.run
+        rows.push(
+          heading(
+            `Autopilot  ·  ${pilot.mode === "manual" ? "Off" : pilot.paused ? "Paused" : pilot.running ? "Working" : "Watching"}`,
+          ),
+          ui.text(
+            "Add factory:autopilot to a GitHub issue you authored. Up to four builders. Supervised waits for your merge; Auto can merge approved documentation.",
+            { wrap: true, size: 12, color: "text-weak" },
+          ),
+          ui.row({ gap: 6, my: 8 }, [
+            control("supervised", "Supervised", pilot.mode === "supervised"),
+            control("auto", "Auto", pilot.mode === "auto"),
+            control("manual", "Off", pilot.mode === "manual"),
+          ]),
+        )
+        if (pilot.mode !== "manual")
+          rows.push(
+            ui.row({ gap: 6 }, [
+              pilot.paused ? control("resume", "Resume") : control("pause", "Pause"),
+              control("stop", "Stop run"),
+            ]),
+          )
+        if (current) {
+          const jobs = current.jobs
+          const done = jobs.filter((/** @type {any} */ j) => j.state === "merged").length
+          rows.push(section(`#${current.parent}  ·  ${done}/${jobs.length} merged`), heading(current.title))
+          for (const j of jobs) {
+            const name = `${j.issue ? "#" + j.issue + "  " : ""}${j.title}`
+            const status = j.note || j.state
+            rows.push(
+              j.session ? item(name, status, () => tabs.Open({ sessionId: j.session })) : hint(`${name}  ·  ${status}`),
+            )
+          }
+          if (current.checks) {
+            rows.push(section("Acceptance · default branch"))
+            for (const check of current.checks) rows.push(hint(`${check.conclusion} · ${check.name}`))
+          }
+          if (current.summary) rows.push(section("Retrospective"), ui.text(current.summary, { wrap: true, size: 12 }))
+        }
+        rows.push(section("Activity · UTC"))
+        for (const entry of pilot.log) rows.push(ui.text(entry, { wrap: true, size: 12, color: "text-weak" }))
+      }
     } else if (tab === "Board") {
       rows.push(
         ui.row({ align: "center" }, [
@@ -393,7 +467,7 @@ module.exports = plugin.defineWindow((ctx) => {
       ui.tabs({
         size: "small",
         value: tab,
-        items: ["Flow", "Skills", "Board", "Runs"].map((id) => ({ id, label: id })),
+        items: ["Flow", "Skills", "Board", "Runs", "Pilot"].map((id) => ({ id, label: id })),
         onChange: view.Handler((/** @type {any} */ e) =>
           run(() =>
             leave(async () => {
@@ -443,5 +517,8 @@ module.exports = plugin.defineWindow((ctx) => {
   })
   server.OnEvent(`rpc.${fleet}.updated`).Connect(() => {
     if (tab === "Runs" && !busy) run(load)
+  })
+  server.OnEvent(`rpc.${factory}.pilot`).Connect(() => {
+    if (tab === "Pilot" && !busy) run(load)
   })
 })
