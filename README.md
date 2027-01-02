@@ -1,6 +1,6 @@
 # opencode-plugins
 
-Seven plugins for daily work in [OpenCode](https://github.com/anomalyco/opencode) Desktop. They add projects of several repositories, one terminal for the whole window, a page to manage plugins, an orchestrator of agents, and your accounts, agent versions and limits at a glance.
+Eight plugins for daily work in [OpenCode](https://github.com/anomalyco/opencode) Desktop. They add projects of several repositories, one terminal for the whole window, a page to manage plugins, an orchestrator of agents, and your accounts, agent versions and limits at a glance.
 
 ![The Plugins page in OpenCode Desktop](docs/plugins.png)
 
@@ -8,6 +8,7 @@ Seven plugins for daily work in [OpenCode](https://github.com/anomalyco/opencode
 
 | Folder | What it does |
 |---|---|
+| [opencode-software-factory](opencode-software-factory) | **Experimental · 2.7.0+.** Edit project agents and skills, start sessions, track GitHub tickets and CI, and optionally run tickets with Orchestrator. |
 | [opencode-projects](opencode-projects) | A list of projects in the sidebar. A project opens as its chat beside its sessions and what they made, and can have several repositories and its own instructions. Also adds one terminal for the whole window. |
 | [opencode-orchestrator](opencode-orchestrator) | **Experimental.** Splits a goal into tasks, runs agents in separate git worktrees and follows their PRs until they are merged. |
 | [opencode-plugins](opencode-plugins) | A page with all plugins, connectors and skills. Adds new ones from a link, npm, an archive or a folder, and finds new versions of those from a repository. |
@@ -16,7 +17,7 @@ Seven plugins for daily work in [OpenCode](https://github.com/anomalyco/opencode
 | [opencode-agent-updates](opencode-agent-updates) | Shows the versions of the coding agents on the computer and updates them. |
 | [opencode-usage](opencode-usage) | Shows how much of a subscription's limit is used. |
 
-Each works on its own, and none needs another. The details, options and limitations are in the README of each folder, and the history in the [changelog](CHANGELOG.md).
+Each works on its own. Software Factory also connects to Orchestrator for worktree runs. The details, options and limitations are in the README of each folder, and the history in the [changelog](CHANGELOG.md).
 
 ## Installation
 

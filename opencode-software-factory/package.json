@@ -1,0 +1,39 @@
+{
+  "name": "opencode-software-factory",
+  "displayName": "Software Factory",
+  "description": "Project agents, skills, GitHub tickets and delivery in OpenCode Desktop.",
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/corapoid/opencode-plugins.git",
+    "directory": "opencode-software-factory"
+  },
+  "opencode": {
+    "icon": "./gui/icons/factory.svg"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./rpc": "./src/rpc.ts",
+    "./gui-experimental": "./gui/plugin.toml"
+  },
+  "files": [
+    "src",
+    "gui",
+    "README.md"
+  ],
+  "scripts": {
+    "typecheck": "tsc && tsc -p gui --noEmit",
+    "test": "node --experimental-strip-types --test test/*.ts"
+  },
+  "dependencies": {
+    "@opencode/plugin": "2.7.0"
+  },
+  "devDependencies": {
+    "@opencode/client": "2.7.0",
+    "@types/bun": "latest",
+    "effect": "4.1.0",
+    "typescript": "^5.9.0"
+  }
+}

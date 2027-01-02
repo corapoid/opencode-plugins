@@ -2,6 +2,12 @@
 
 Each plugin has its own version, the one in its `package.json`. The newest is first. This repository starts with the versions of 2026-12-31. Earlier ones are listed for the history, but were not published.
 
+## opencode-software-factory
+
+### 0.1.0 - 2027-01-02
+
+- Added the Software Factory panel, project agent and skill editors, OpenCode sessions, GitHub board and optional Orchestrator integration.
+
 ## opencode-projects
 
 ### 0.6.4 - 2026-12-31
