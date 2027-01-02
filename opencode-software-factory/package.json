@@ -2,7 +2,7 @@
   "name": "opencode-software-factory",
   "displayName": "Software Factory",
   "description": "Project agents, skills, GitHub tickets and delivery in OpenCode Desktop.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "MIT",
   "type": "module",
   "repository": {

@@ -15,6 +15,8 @@ Open a session at the repository root. Choose **Software Factory** in the sideba
 
 ## Use
 
+Choose OpenCode or Claude above the list, then select an agent. **Details** shows the file path and YAML. Use **+ New issue** on Board to expand the issue form.
+
 - **Flow:** Griller → Spec writer → Ticket cutter → Planner → Builder → Reviewer → Merger → Retro. Choose OpenCode or Claude on a row. Review the system prompt and model before saving. New OpenCode agents default to `opencode/muse-ember-1.1-free`, subject to provider availability and quotas. Blank model or step limit inherits defaults. Each runtime has a separate file. Saving creates or updates `.opencode/agents/<role>.md` or `.claude/agents/<role>.md`.
 - **Start session:** save the OpenCode role, enter a task and confirm. This creates a regular session in your current directory with project permissions. It can modify files. Use a separate worktree for concurrent edits. The flow is a guide; each session starts independently. Claude files are editable but the panel does not launch Claude Code.
 - **Skills:** filter and edit the Markdown body of project skills under `.agents/skills`, `.opencode/skills` and `.claude/skills`. The editor preserves YAML. It skips symbolic links, excludes global skills and rejects stale versions or files over 512,000 bytes. Save before switching projects. Changes stay on disk; review them in Git.

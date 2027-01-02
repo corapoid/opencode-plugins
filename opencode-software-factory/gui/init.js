@@ -22,6 +22,9 @@ module.exports = plugin.defineWindow((ctx) => {
   const details = ctx.CreateEditor()
   const filter = ctx.CreateEditor()
   filter.Changed.Connect(update)
+  let runtime = "OpenCode",
+    composing = false,
+    metadata = false
   let directory = "",
     tab = "Flow",
     notice = "",
@@ -88,6 +91,8 @@ module.exports = plugin.defineWindow((ctx) => {
     directory = dir
     data = {}
     tab = "Flow"
+    composing = false
+    notice = ""
     busy = false
     board = workers = doc = null
     for (const editor of [body, goal, title, details, filter]) editor.SetText("")
@@ -108,6 +113,7 @@ module.exports = plugin.defineWindow((ctx) => {
     run(() =>
       leave(async () => {
         doc = await rpc("read", { path })
+        metadata = false
         body.SetText(doc.body)
         model.SetText(setting("model"))
         steps.SetText(setting("steps"))
@@ -133,6 +139,7 @@ module.exports = plugin.defineWindow((ctx) => {
         return
       }
       if (method === "ticket") {
+        composing = false
         title.SetText("")
         details.SetText("")
       } else tab = "Runs"
@@ -140,46 +147,117 @@ module.exports = plugin.defineWindow((ctx) => {
       await load()
     })
   }
-  /** @param {any} view */
-  function content(view) {
+  /** @param {any} view @param {number} width */
+  function content(view, width) {
+    const compact = width < 460
+    const pad = compact ? 12 : 22
     /** @param {string} text @param {()=>void} action */
-    const button = (text, action) =>
-      ui.button({ text, variant: "neutral", size: "small", disabled: busy, onPress: view.Handler(action) })
+    const button = (text, action, primary = false) =>
+      ui.button({
+        text,
+        variant: primary ? "primary" : "ghost",
+        size: "small",
+        disabled: busy,
+        onPress: view.Handler(action),
+      })
     /** @param {string} s */
-    const heading = (s) => ui.text(s, { weight: "medium", size: 15, color: "text-strong" })
+    const heading = (s) => ui.text(s, { weight: "medium", size: 14, color: "text-strong", truncate: true })
+    /** @param {string} s */
+    const hint = (s) => ui.text(s, { size: 12, color: "text-weak", truncate: true })
+    /** @param {string} label */
+    const section = (label) =>
+      ui.row({ mt: 12, mb: 4, align: "center", gap: 12 }, [
+        ui.text(label, { size: 12, weight: "medium", color: "text-weak" }),
+        ui.box({ grow: 1, h: 1, fill: "border-weak" }),
+      ])
+    /** @param {string} label @param {string} detail @param {()=>void} open */
+    const item = (label, detail, open, mark = "") =>
+      ui.row(
+        {
+          w: "full",
+          align: "center",
+          gap: 12,
+          px: 8,
+          py: 9,
+          radius: 8,
+          role: "button",
+          label,
+          help: detail,
+          hover: "surface-hover",
+          press: "surface-press",
+          onPress: view.Handler(open),
+        },
+        [
+          mark
+            ? ui.row({ w: 32, h: 32, center: true, radius: 9, fill: "surface-1" }, [
+                ui.icon(`${factory}:${mark}`, { size: 18, color: "text-interactive" }),
+              ])
+            : null,
+          ui.col({ minW: 0, grow: 1, gap: 3 }, [heading(label), detail ? hint(detail) : null]),
+          ui.icon("arrow-right", { size: 14, color: "icon-weak" }),
+        ],
+      )
     /** @param {any} editor @param {string} label */
     const field = (editor, label) => ui.field({ editor, label, placeholder: label, w: "full", readOnly: busy })
     const rows = []
     if (doc) {
       const path = doc.path
-      rows.push(heading(path), ui.text(doc.header))
+      const agent = path.includes("/agents/")
+      const name = agent ? path.split("/")[2].slice(0, -3) : "/" + path.split("/")[2]
+      rows.push(
+        ui.row({ align: "center", gap: 8 }, [
+          button("← Back", () => run(() => leave(async () => {}))),
+          ui.col({ grow: 1, minW: 0 }, [heading(name)]),
+          button(metadata ? "Hide details" : "Details", () => {
+            metadata = !metadata
+            update()
+          }),
+        ]),
+      )
+      if (metadata)
+        rows.push(
+          ui.col({ gap: 8, pad: 12, radius: 8, fill: "surface-1" }, [
+            hint(path),
+            ui.text(doc.header, { size: 12, wrap: true, color: "text-weak" }),
+          ]),
+        )
       if (path.includes("/agents/")) {
-        rows.push(ui.text("Model"), field(model, "Inherit model"))
-        if (path.startsWith(".opencode")) rows.push(ui.text("Step limit"), field(steps, "Default"))
+        rows.push(
+          ui.row({ gap: 12, w: "full" }, [
+            ui.col({ grow: 1, minW: 0, gap: 6 }, [hint(runtime + " model"), field(model, "Inherit")]),
+            path.startsWith(".opencode")
+              ? ui.col({ w: 88, gap: 6 }, [hint("Step limit"), field(steps, "Default")])
+              : null,
+          ]),
+        )
       }
       rows.push(
-        heading(path.includes("/agents/") ? "System prompt" : "SKILL.md"),
+        section(agent ? "System prompt" : "Instructions"),
         ui.col({ h: 300, scrollY: true, w: "full" }, [
           ui.field({ editor: body, label: "Markdown", w: "full", minH: 295, multiline: true, readOnly: busy }),
         ]),
         ui.row({ gap: 8 }, [
-          button("Back", () => run(() => leave(async () => {}))),
-          button(doc.version ? "Save" : "Create agent", () =>
-            run(async () => {
-              doc = await rpc("save", {
-                path,
-                version: doc.version,
-                body: body.Text(),
-                model: model.Text(),
-                steps: steps.Text(),
-              })
-              notice = "Saved · " + path
-            }),
+          ui.box({ grow: 1 }),
+          button(
+            doc.version ? "Save" : "Create agent",
+            () =>
+              run(async () => {
+                doc = await rpc("save", {
+                  path,
+                  version: doc.version,
+                  body: body.Text(),
+                  model: model.Text(),
+                  steps: steps.Text(),
+                })
+                notice = "Saved"
+              }),
+            true,
           ),
         ]),
       )
       if (path.startsWith(".opencode/agents/") && doc.version)
         rows.push(
+          section("New session"),
           field(goal, "Task for this agent"),
           button("Start session", () => {
             if (dirty()) {
@@ -191,7 +269,18 @@ module.exports = plugin.defineWindow((ctx) => {
           }),
         )
     } else if (tab === "Flow") {
-      rows.push(heading("Day shift   →   GitHub tickets   →   Night shift   →   Retro"))
+      const picker = ui.segmented({
+        value: runtime,
+        showLabels: true,
+        items: ["OpenCode", "Claude"].map((id) => ({ id, label: id })),
+        onChange: view.Handler((/** @type {any} */ e) => {
+          if (!busy) {
+            runtime = e.value
+            update()
+          }
+        }),
+      })
+      rows.push(ui.row({ align: "center", gap: 8 }, [ui.col({ grow: 1, minW: 0 }, [heading("Agents")]), picker]))
       const names = ["Griller", "Spec writer", "Ticket cutter", "Planner", "Builder", "Reviewer", "Merger", "Retro"]
       const tasks = [
         "Clarify the idea",
@@ -204,50 +293,73 @@ module.exports = plugin.defineWindow((ctx) => {
         "Improve the process",
       ]
       for (const [i, id] of (data.agents || []).entries()) {
-        if (i === 3)
-          rows.push(
-            button("↓  ready-for-agent  ·  GitHub Board", () =>
-              run(async () => {
-                tab = "Board"
-                await load()
-              }),
-            ),
-          )
-        const open = () => edit(`.opencode/agents/${id}.md`)
-        rows.push(
-          ui.row({ w: "full", align: "center", gap: 12, pad: 10, radius: 10, fill: "surface-hover" }, [
-            ui.icon(`${factory}:bot`, { size: 32, color: i < 3 ? "text-interactive" : "text-strong" }),
-            ui.col({ grow: 1, gap: 3 }, [heading(`${i + 1}   ${names[i]}`), ui.text(tasks[i])]),
-            button("OpenCode", open),
-            button("Claude", () => edit(`.claude/agents/${id}.md`)),
-          ]),
-        )
+        if (i === 0) rows.push(section("Day shift  ·  Planning"))
+        if (i === 3) rows.push(section("Night shift  ·  Delivery"))
+        if (i === 7) rows.push(section("Retrospective"))
+        const open = () => edit(`.${runtime.toLowerCase()}/agents/${id}.md`)
+        rows.push(item(names[i], tasks[i], open, id))
       }
     } else if (tab === "Skills") {
-      rows.push(field(filter, "Search project skills"))
-      for (const path of data.skills || [])
-        if (path.toLowerCase().includes(filter.Text().toLowerCase())) rows.push(button(path, () => edit(path)))
-      if (rows.length === 1) rows.push(ui.text("No matching project skills."))
+      rows.push(
+        ui.field({
+          editor: filter,
+          icon: "magnifying-glass",
+          placeholder: "Search skills",
+          label: "Search skills",
+          clearable: true,
+          w: "full",
+        }),
+      )
+      const matches = (data.skills || []).filter((/** @type {string} */ path) =>
+        path.toLowerCase().includes(filter.Text().trim().toLowerCase()),
+      )
+      rows.push(section(`Project skills  ·  ${matches.length}`))
+      for (const path of matches)
+        rows.push(item("/" + path.split("/")[2], path.split("/")[0] + "/skills", () => edit(path)))
+      if (!matches.length && !busy) rows.push(hint("No matching project skills."))
     } else if (tab === "Board") {
       rows.push(
-        field(title, "Issue title"),
-        field(details, "Acceptance criteria"),
-        button("Create GitHub issue", () =>
-          execute("ticket", { title: title.Text(), body: details.Text() }, "Create issue", factory),
-        ),
+        ui.row({ align: "center" }, [
+          ui.col({ grow: 1 }, [heading("GitHub")]),
+          button(
+            composing ? "Close" : "+ New issue",
+            () => {
+              composing = !composing
+              update()
+            },
+            !composing,
+          ),
+        ]),
       )
+      if (composing)
+        rows.push(
+          field(title, "Issue title"),
+          field(details, "Acceptance criteria"),
+          button(
+            "Create GitHub issue",
+            () => execute("ticket", { title: title.Text(), body: details.Text() }, "Create issue", factory),
+            true,
+          ),
+        )
       if (board) {
-        rows.push(heading("CI · GitHub Actions"))
+        rows.push(section("GitHub Actions"))
         for (const check of board.checks || [])
           rows.push(
-            button(`${check.conclusion || check.status} · ${check.displayTitle}`, () =>
+            item(check.displayTitle, check.conclusion || check.status, () =>
               ctx.GetService("System").OpenExternal(check.url),
             ),
           )
         if (!board.checks?.length) rows.push(ui.text(board.checks ? "No workflows yet" : "CI unavailable"))
-        rows.push(heading(`Open tickets · ${board.issues.length} · Start requires Orchestrator`))
+        rows.push(section(`Open issues  ·  ${board.issues.length}`))
+        if (!board.issues.length) rows.push(hint("No open issues."))
         for (const issue of board.issues) {
-          rows.push(button(`#${issue.number}  ${issue.title}`, () => ctx.GetService("System").OpenExternal(issue.url)))
+          rows.push(
+            item(
+              issue.title,
+              `#${issue.number}  ${issue.labels.map((/** @type {any} */ l) => l.name).join(" · ")}`,
+              () => ctx.GetService("System").OpenExternal(issue.url),
+            ),
+          )
           if (issue.labels.some((/** @type {any} */ l) => l.name === "ready-for-agent"))
             rows.push(
               button(`Start #${issue.number} in worktree`, () =>
@@ -257,41 +369,43 @@ module.exports = plugin.defineWindow((ctx) => {
         }
       }
     } else {
-      rows.push(
-        heading("Orchestrator · worktrees"),
-        ui.text("Requires opencode-orchestrator. Open a session to follow its progress."),
-      )
-      if (workers && !workers.length) rows.push(ui.text("No workers yet"))
+      rows.push(section("Orchestrator  ·  Worktrees"))
+      if (workers && !workers.length) rows.push(hint("Start a ready issue from Board to see it here."))
+      if (!workers && !busy) rows.push(hint("Install or enable opencode-orchestrator."))
       for (const w of workers || [])
         rows.push(
-          heading(w.title),
-          ui.text(`${w.status} · ${w.agent} · ${w.model || "default"}`),
+          item(w.title, `${w.status} · ${w.agent} · ${w.model || "default"}`, () =>
+            tabs.Open({ sessionId: w.session }),
+          ),
           ui.row({ gap: 6 }, [
-            button("Session", () => tabs.Open({ sessionId: w.session })),
-            ...["review", "merge", "stop"].map((m) => button(m, () => execute(m, { id: w.id }, m))),
+            ...["Review", "Merge", "Stop"].map((m) => button(m, () => execute(m.toLowerCase(), { id: w.id }, m))),
           ]),
+          ui.divider(),
         )
     }
-    return ui.col({ w: "full", h: "full", gap: 12, pad: 16 }, [
-      heading("Software Factory"),
-      ui.text(directory, { truncate: true }),
-      ui.row({ gap: 8 }, [
-        ui.tabs({
-          value: tab,
-          items: ["Flow", "Skills", "Board", "Runs"].map((id) => ({ id, label: id })),
-          onChange: view.Handler((/** @type {any} */ e) =>
-            run(() =>
-              leave(async () => {
-                tab = e.value
-                await load()
-              }),
-            ),
-          ),
-        }),
+    return ui.col({ w: "full", h: "full", gap: 10, px: pad, pt: 16, pb: 8, fill: "bg-base" }, [
+      ui.row({ align: "center", gap: 10 }, [
+        ui.icon(`${factory}:factory`, { size: 18, color: "text-strong" }),
+        ui.text("Factory", { size: 17, weight: "medium", color: "text-strong" }),
+        ui.col({ grow: 1, minW: 0 }, [hint(directory.split(/[\\/]/).filter(Boolean).pop() || directory)]),
         button("Refresh", () => run(() => leave(load))),
       ]),
-      ui.text(busy ? "Working…" : notice),
-      ui.col({ grow: 1, minH: 0, scrollY: true, gap: 10, w: "full" }, rows),
+      ui.tabs({
+        size: "small",
+        value: tab,
+        items: ["Flow", "Skills", "Board", "Runs"].map((id) => ({ id, label: id })),
+        onChange: view.Handler((/** @type {any} */ e) =>
+          run(() =>
+            leave(async () => {
+              tab = e.value
+              await load()
+            }),
+          ),
+        ),
+      }),
+      ui.divider(),
+      busy || notice ? ui.text(busy ? "Working…" : notice, { size: 12, wrap: true, color: "text-weak" }) : null,
+      ui.col({ key: doc?.path || tab, grow: 1, minH: 0, scrollY: true, gap: doc ? 10 : 2, w: "full", pb: 18 }, rows),
     ])
   }
   ctx.AddPanel({
@@ -299,11 +413,11 @@ module.exports = plugin.defineWindow((ctx) => {
     title: "Software Factory",
     icon: `${factory}:factory`,
     wide: true,
-    width: 680,
+    width: 520,
     onFocus: (p) => show(p.directory),
     render: (view, p) => {
       if (directory !== p.directory) task.defer(() => show(p.directory))
-      return view.Memo("factory", `${p.directory}:${changed.Version()}`, () => content(view))
+      return view.Memo("factory", `${p.directory}:${p.width}:${changed.Version()}`, () => content(view, p.width))
     },
   })
   const toggle = () => layout.TogglePanel("factory")

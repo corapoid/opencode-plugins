@@ -4,6 +4,10 @@ Each plugin has its own version, the one in its `package.json`. The newest is fi
 
 ## opencode-software-factory
 
+### 0.2.0 - 2027-01-02
+
+- Redesigned the panel with one runtime selector, role icons, compact lists and collapsible file details and issue creation.
+
 ### 0.1.0 - 2027-01-02
 
 - Added the Software Factory panel, project agent and skill editors, OpenCode sessions, GitHub board and optional Orchestrator integration.
