@@ -49,6 +49,51 @@ export async function catalog(root: string) {
   return { agents: Object.keys(roles), skills: skills.sort() }
 }
 
+const groups: [string, RegExp][] = [
+  ["Planning", /grill|to-spec|to-tickets|questionnaire|triage|planning|brainstorm|product/],
+  ["Design & code", /architect|design|modeling|prototype|implement|refactor|migrate|modules|frontend|backend/],
+  ["Review & testing", /review|test|tdd|diagnos|debug|retro|audit|security|guardrail|^pr$/],
+  ["Writing & docs", /writ|docs|documentation|copyedit/],
+  ["Research & learning", /research|learn|teach|exercise|ask-matt|wait-what|wayfinder/],
+  ["Workflow", /handoff|loop|factory|wizard|setup|deploy|^ea$|automation/],
+]
+
+function description(header: string) {
+  const field = header.replace(/\r/g, "").match(/^description:[ \t]*([^\n]*)(\n(?:[ \t]+[^\n]*\n)*)/m)
+  if (!field) return ""
+  let value = field[1]!.trim()
+  if (!value || /^[>|][+-]?$/.test(value)) value = field[2]!.trim()
+  if (value.startsWith('"')) {
+    try {
+      value = JSON.parse(value)
+    } catch {
+      value = value.replace(/^"|"$/g, "")
+    }
+  } else if (value.startsWith("'")) value = value.slice(1, -1).replace(/''/g, "'")
+  return value.replace(/\s+/g, " ").trim().slice(0, 320)
+}
+
+export async function library(root: string) {
+  const { skills } = await catalog(root)
+  const cards = []
+  for (let i = 0; i < skills.length; i += 12) {
+    cards.push(
+      ...(await Promise.all(
+        skills.slice(i, i + 12).map(async (path) => {
+          const name = path.split("/")[2]!
+          const category = groups.find(([, pattern]) => pattern.test(name.toLowerCase()))?.[0] ?? "Other"
+          const header = await document(root, path).then(
+            (d) => d.header,
+            () => "",
+          )
+          return { path, name, category, description: description(header) }
+        }),
+      )),
+    )
+  }
+  return cards
+}
+
 export async function document(root: string, path: string) {
   const match = agent.exec(path)
   const id = match?.[2] as keyof typeof roles

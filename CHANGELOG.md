@@ -4,6 +4,10 @@ Each plugin has its own version, the one in its `package.json`. The newest is fi
 
 ## opencode-software-factory
 
+### 0.5.0 - 2027-01-02
+
+- Grouped skills into searchable, collapsible categories with responsive tiles. Select the file to edit when a skill exists in multiple locations.
+
 ### 0.4.0 - 2027-01-02
 
 - Added project settings for Autopilot, PR paths, extra label, file limit and Copilot review mode. Pilot checks each new commit before review and merge.

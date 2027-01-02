@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { mkdtemp, mkdir, writeFile, readFile, symlink, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { catalog, document, save } from "../src/files.ts"
+import { catalog, document, save, library } from "../src/files.ts"
 
 test("project defaults, creation, conflicts and containment", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "factory-"))
@@ -30,8 +30,28 @@ test("skill edits preserve metadata byte for byte", async (t) => {
   const header = "---\r\nname: retro\r\ndescription: >\r\n  Example\r\n---\r\n"
   await writeFile(join(root, path), header + "old")
   assert.deepEqual((await catalog(root)).skills, [path])
+  assert.deepEqual(await library(root), [{ path, name: "retro", category: "Review & testing", description: "Example" }])
   const d = await document(root, path)
   await assert.rejects(save(root, path, d.version, " "))
   await save(root, path, d.version, "new")
   assert.equal(await readFile(join(root, path), "utf8"), header + "new")
+})
+
+test("skills keep their source and quoted descriptions, unreadable metadata falls back", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "factory-"))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  for (const src of [".agents", ".opencode"]) {
+    const dir = join(root, src, "skills", "to-spec")
+    await mkdir(dir, { recursive: true })
+    await writeFile(
+      join(dir, "SKILL.md"),
+      src === ".agents" ? '---\ndescription: "Plan: \\"test\\""\n---\nBody' : "plain",
+    )
+  }
+  const cards = await library(root)
+  assert.equal(cards.length, 2)
+  assert.equal(cards[0]?.description, 'Plan: "test"')
+  assert.equal(cards[0]?.category, "Planning")
+  assert.equal(cards[1]?.description, "")
+  assert.notEqual(cards[0]?.path, cards[1]?.path)
 })

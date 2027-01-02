@@ -21,6 +21,12 @@ module.exports = plugin.defineWindow((ctx) => {
   const title = ctx.CreateEditor()
   const details = ctx.CreateEditor()
   const filter = ctx.CreateEditor()
+  /** @type {{name:string,path:string,category:string,description:string}[]} */
+  let skills = []
+  const collapsed = new Set()
+  /** @param {string} path */
+  const sourceOf = (path) =>
+    path.startsWith(".agents/") ? "Shared" : path.startsWith(".claude/") ? "Claude" : "OpenCode"
   const allowedPaths = ctx.CreateEditor()
   const extraLabel = ctx.CreateEditor()
   const fileLimit = ctx.CreateEditor()
@@ -113,6 +119,7 @@ module.exports = plugin.defineWindow((ctx) => {
       }
     } else if (tab === "Board") board = await rpc("board", {})
     else if (tab === "Runs") workers = (await rpc("list", {}, fleet)).workers
+    else if (tab === "Skills") skills = (await rpc("library", {})).cards
     else data = await rpc("catalog", {})
   }
   /** @param {string} dir */
@@ -121,6 +128,8 @@ module.exports = plugin.defineWindow((ctx) => {
     generation++
     directory = dir
     data = {}
+    skills = []
+    collapsed.clear()
     tab = "Flow"
     settingsOpen = false
     composing = false
@@ -257,6 +266,22 @@ module.exports = plugin.defineWindow((ctx) => {
           }),
         ]),
       )
+      if (!agent) {
+        const copies = skills.filter((s) => s.name === path.split("/")[2])
+        if (copies.length > 1)
+          rows.push(
+            ui.segmented({
+              value: path,
+              showLabels: true,
+              label: "Edit source",
+              items: copies.map((s) => ({ id: s.path, label: sourceOf(s.path) })),
+              onChange: view.Handler((/** @type {any} */ e) => {
+                if (e.value !== path) edit(e.value)
+              }),
+            }),
+          )
+        rows.push(hint(path))
+      }
       if (metadata)
         rows.push(
           ui.col({ gap: 8, pad: 12, radius: 8, fill: "surface-1" }, [
@@ -343,23 +368,120 @@ module.exports = plugin.defineWindow((ctx) => {
         rows.push(item(names[i], tasks[i], open, id))
       }
     } else if (!settingsOpen && tab === "Skills") {
-      rows.push(
-        ui.field({
-          editor: filter,
-          icon: "magnifying-glass",
-          placeholder: "Search skills",
-          label: "Search skills",
-          clearable: true,
-          w: "full",
-        }),
-      )
-      const matches = (data.skills || []).filter((/** @type {string} */ path) =>
-        path.toLowerCase().includes(filter.Text().trim().toLowerCase()),
-      )
-      rows.push(section(`Project skills  ·  ${matches.length}`))
-      for (const path of matches)
-        rows.push(item("/" + path.split("/")[2], path.split("/")[0] + "/skills", () => edit(path)))
-      if (!matches.length && !busy) rows.push(hint("No matching project skills."))
+      const query = filter.Text().trim().toLowerCase().replace(/^\//, "")
+      const byName = new Map()
+      for (const s of skills) {
+        if (!`${s.name} ${s.description} ${s.category} ${s.path} ${sourceOf(s.path)}`.toLowerCase().includes(query))
+          continue
+        if (!byName.has(s.name)) byName.set(s.name, s)
+      }
+      const matches = Array.from(byName.values())
+      const columns = width >= 750 ? 3 : width >= 460 ? 2 : 1
+      const icons = {
+        Planning: "planner",
+        "Design & code": "builder",
+        "Review & testing": "reviewer",
+        "Writing & docs": "spec-writer",
+        "Research & learning": "griller",
+        Workflow: "merger",
+        Other: "bot",
+      }
+      for (const [category, icon] of Object.entries(icons)) {
+        const group = matches.filter((s) => s.category === category).sort((a, b) => a.name.localeCompare(b.name))
+        if (!group.length) continue
+        const folded = !query && collapsed.has(category)
+        rows.push(
+          ui.row(
+            {
+              w: "full",
+              align: "center",
+              gap: 8,
+              mt: 10,
+              mb: 6,
+              h: 28,
+              radius: 6,
+              px: 4,
+              ...(query
+                ? {}
+                : {
+                    role: "button",
+                    label: category,
+                    hover: "surface-hover",
+                    onPress: view.Handler(() => {
+                      if (folded) collapsed.delete(category)
+                      else collapsed.add(category)
+                      update()
+                    }),
+                  }),
+            },
+            [
+              heading(category),
+              hint(String(group.length)),
+              ui.box({ grow: 1 }),
+              query ? null : hint(folded ? "＋" : "−"),
+            ],
+          ),
+        )
+        if (folded) continue
+        for (let i = 0; i < group.length; i += columns) {
+          const tiles = group.slice(i, i + columns).map((s) => {
+            const source = skills
+              .filter((c) => c.name === s.name)
+              .map((c) => sourceOf(c.path))
+              .join(" · ")
+            return ui.col(
+              {
+                key: s.path,
+                w: 0,
+                grow: 1,
+                minW: 0,
+                h: 114,
+                pad: 12,
+                gap: 9,
+                radius: 12,
+                border: "border-weak",
+                borderWidth: 1,
+                fill: "bg-base",
+                hover: "surface-hover",
+                press: "surface-press",
+                role: "button",
+                label: `/${s.name} · ${source}`,
+                help: `${s.description}\n${s.path}`,
+                onPress: view.Handler(() => edit(s.path)),
+              },
+              [
+                ui.row({ w: "full", gap: 8, align: "center" }, [
+                  ui.icon(`${factory}:${icon}`, { size: 16, color: "text-interactive" }),
+                  ui.col({ grow: 1, minW: 0 }, [heading("/" + s.name)]),
+                ]),
+                ui.text(s.description || "Open skill instructions", {
+                  size: 12,
+                  color: "text-weak",
+                  wrap: true,
+                  maxLines: 2,
+                  w: "full",
+                }),
+                ui.row({ grow: 1, align: "end", w: "full" }, [
+                  ui.text(source, { size: 11, color: "text-weaker" }),
+                  ui.box({ grow: 1 }),
+                  ui.icon("arrow-right", { size: 13, color: "icon-weak" }),
+                ]),
+              ],
+            )
+          })
+          while (tiles.length < columns) tiles.push(ui.box({ w: 0, grow: 1 }))
+          rows.push(ui.row({ w: "full", gap: 10, mb: 8 }, tiles))
+        }
+      }
+      if (!matches.length && !busy)
+        rows.push(
+          ui.col({ pad: 18, gap: 10 }, [
+            heading(query ? "No matching skills" : "No project skills"),
+            query
+              ? button("Clear search", () => filter.SetText(""))
+              : hint("Add a SKILL.md under .agents/skills/<name>/"),
+          ]),
+        )
     } else if (settingsOpen || tab === "Pilot") {
       /** @param {string} action @param {string} label */
       const control = (action, label, primary = false) =>
@@ -592,6 +714,16 @@ module.exports = plugin.defineWindow((ctx) => {
             ),
           }),
       ui.divider(),
+      !settingsOpen && !doc && tab === "Skills"
+        ? ui.field({
+            editor: filter,
+            icon: "magnifying-glass",
+            placeholder: `Search ${new Set(skills.map((s) => s.name)).size} skills`,
+            label: "Search skills",
+            clearable: true,
+            w: "full",
+          })
+        : null,
       busy || notice ? ui.text(busy ? "Working…" : notice, { size: 12, wrap: true, color: "text-weak" }) : null,
       ui.col(
         {

@@ -1,7 +1,7 @@
 import { Plugin } from "@opencode/plugin"
 import { execFile } from "node:child_process"
 import { promisify } from "node:util"
-import { catalog, document, roles, save } from "./files.ts"
+import { catalog, document, roles, save, library } from "./files.ts"
 import { Factory } from "./rpc.ts"
 import { runner } from "./runner.ts"
 
@@ -36,6 +36,7 @@ export default Plugin.define({
       configure: (input) => attempt(() => pilot.configure(input as import("./plan.ts").Policy)),
       pilot: (input) => attempt(() => pilot.control((input as { action: string }).action)),
       catalog: () => attempt(() => catalog(root)),
+      library: () => attempt(async () => ({ cards: await library(root) })),
       read: (input) => attempt(() => document(root, (input as { path: string }).path)),
       save: (input) =>
         attempt(async () => {

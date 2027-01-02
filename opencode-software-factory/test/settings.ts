@@ -23,6 +23,22 @@ test("Settings edits the policy before enabling Auto in the same project", async
     ConfirmAsync: async () => true,
     RpcAsync: async (_: string, method: string, input: any, location: any) => {
       assert.equal(location.directory, "/example")
+      if (method === "library")
+        return {
+          ok: true,
+          json: {
+            output: {
+              cards: [".agents", ".claude"].map((src) => ({
+                path: src + "/skills/retro/SKILL.md",
+                category: "Review & testing",
+                name: "retro",
+                description: "Inspect a session",
+              })),
+            },
+          },
+        }
+      if (method === "read")
+        return { ok: true, json: { output: { path: input.path, body: "Test", header: "", version: "1" } } }
       if (method === "configure") state.policy = input
       if (input.action === "auto") state.mode = "auto"
       return { ok: true, json: { output: method === "catalog" ? { agents: [] } : state } }
@@ -78,4 +94,24 @@ test("Settings edits the policy before enabling Auto in the same project", async
   assert.equal(state.mode, "auto")
   await click("Done")
   assert.ok(nodes().some((n) => n.kind === "tabs"))
+  nodes()
+    .find((n) => n.kind === "tabs")
+    .props.onChange({ value: "Skills" })
+  await pending
+  const tiles = () => nodes().filter((n) => n.props?.label?.startsWith("/retro"))
+  assert.equal(tiles().length, 1)
+  nodes()
+    .find((n) => n.props?.label === "Review & testing")
+    .props.onPress()
+  assert.equal(tiles().length, 0)
+  nodes()
+    .find((n) => n.kind === "field")
+    .props.editor.SetText("inspect")
+  tiles()[0].props.onPress()
+  await pending
+  const source = () => nodes().find((n) => n.props?.label === "Edit source").props
+  assert.equal(source().items.length, 2)
+  source().onChange({ value: ".claude/skills/retro/SKILL.md" })
+  await pending
+  assert.equal(source().value, ".claude/skills/retro/SKILL.md")
 })

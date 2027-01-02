@@ -31,6 +31,7 @@ export const Factory = Rpc.define({
       output,
     },
     catalog: { input: empty, output },
+    library: { input: empty, output },
     read: { input: { ...empty, properties: { path: string }, required: ["path"] }, output },
     save: {
       input: {
